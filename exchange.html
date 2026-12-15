@@ -9,7 +9,7 @@
 <body>
   <div id="newsTicker"><div id="newsContent">Loading...</div></div>
   <header>
-    <h1>📈 Fable Market Exchange</h1>
+    <p class="eyebrow">Fable Market Exchange</p><h1>The trading floor</h1>
     <nav>
         <a href="index.html">Dashboard</a> |
         <a href="portfolio.html">Portfolio</a> |
@@ -20,8 +20,8 @@
       </nav>
     </header>
 
-  <main>
-    <p class="demo-notice">FMX v0.1 • Fictional market simulation • No real money • One active trading tab recommended</p>
+  <main class="trading-grid">
+    <p class="demo-notice">FMX v0.2 • Fictional market simulation • No real money • One active trading tab recommended</p>
     <section id="news">
       <h2>News Feed</h2>
       <div class="news-controls">
@@ -31,6 +31,7 @@
           <option value="trades">Trades</option>
           <option value="surges">Surges</option>
           <option value="crashes">Crashes</option>
+          <option value="dispatches">Economic dispatches</option>
         </select>
       </div>
       <div id="eventArchive"></div>
@@ -45,7 +46,7 @@
     </section>
 
     <section id="exchange">
-      <h2>Market Trading</h2>
+      <div class="panel-heading"><h2>Trading floor</h2><span id="marketTurn">Market turn 0</span></div>
       <label for="productDropdown">Select Security:</label>
       <select id="productDropdown"></select>
       <div id="stats">
@@ -53,14 +54,15 @@
         <p id="descriptionData"></p>
         <p id="volatilityData"></p>
       </div>
-      <canvas id="priceChart"></canvas>
+      <canvas id="priceChart" aria-label="Recorded security price history" role="img"></canvas>
       <div class="trade-controls">
         <label for="tradeQty">Units</label><input type="number" id="tradeQty" min="1" step="1" value="1" />
         <button id="buyButton">Buy</button>
         <button id="sellButton">Sell</button>
       </div>
+      <p id="orderEstimate" class="muted"></p>
       <p id="tradeStatus" role="status" aria-live="polite"></p>
-      <button id="advanceMarket">Advance market</button><button id="pauseMarket">Pause auto market</button>
+      <button id="advanceMarket">Advance market</button><button id="pauseMarket" aria-pressed="false">Start auto market</button>
     </section>
 
     <section id="portfolio">
@@ -76,7 +78,7 @@
     </section>
 
     <section id="npcProfiles">
-      <h2>NPC Profiles</h2>
+      <h2>Institutional ledgers</h2>
       <label for="npcSelect">Choose NPC:</label>
       <select id="npcSelect">
         <option value="">Select NPC</option>
@@ -89,6 +91,7 @@
   <script src="securities.js"></script>
   <script src="storage.js"></script>
   <script src="news-ticker.js"></script>
+  <script src="economy.js"></script>
   <script src="script.js"></script>
   </body>
 </html>

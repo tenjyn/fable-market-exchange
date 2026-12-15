@@ -13,11 +13,13 @@ document.addEventListener("DOMContentLoaded", () => {
     const portfolio = loadedPortfolio;
     const tradeHistory = loadedHistory;
     const newsArchive = loadSavedArray("newsArchive").filter(e => typeof e === "string").slice(-100);
-    const npcProfiles = {};
-    const topStories = newsArchive.filter(e => e.includes("💥") || e.includes("📉")).slice(-5);
+
+    const topStories = newsArchive.filter(e => e.includes("💥") || e.includes("📉") || e.includes("[DISPATCH]")).slice(-5);
     const npcTradeLog = loadSavedArray("npcTradeLog").filter(e => typeof e === "string").slice(-100);
 
     const securities = loadMarketSecurities();
+    const economy = FMXEconomy.read(localStorage,securities);
+    const npcProfiles = economy.profiles;
     function storeSecurities() {
       localStorage.setItem("securitiesData", JSON.stringify(securities));
     }
@@ -25,18 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let selected = null;
     let priceChart = null;
 
-    const npcNames = [
-      "Royal Frog Bank",
-      "TLBN: Respectable Moneylenders",
-      "Oswald Bank",
-      "Moth Syndicate",
-      "Selden Grain Trust",
-      "Glimmer Consortium",
-      "Crestvale Estates",
-      "Ironbrace Ventures",
-      "Bushai Maritime Credit",
-      "Magisterial Reserves of Lockhede"
-    ];
+    const npcNames = FMXEconomy.names;
 
     const dropdown = document.getElementById("productDropdown");
     const marksDisplay = document.getElementById("marksDisplay");
@@ -95,6 +86,7 @@ document.addEventListener("DOMContentLoaded", () => {
       updateStats(selected);
       drawChart(selected);
       updateDetailsPage(selected);
+      updateOrderPreview();
     });
 
     document.getElementById("buyButton").addEventListener("click", () => trade("buy"));
@@ -115,7 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function updateStats(security) {
       document.getElementById("priceData").textContent = `Current Price: ${formatMarks(security.price)}`;
       document.getElementById("descriptionData").textContent = security.desc;
-      document.getElementById("volatilityData").textContent = `Volatility: ${security.volatility}`;
+      document.getElementById("volatilityData").textContent = `Volatility per turn: ${(security.volatility*100).toFixed(1)}%`;
     }
 
       function drawChart(security) {
@@ -183,7 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <h3>${security.name} (${security.code})</h3>
         <p>${security.desc}</p>
         <p>Price: ${formatMarks(security.price)}</p>
-        <p>Volatility: ${security.volatility}</p>
+        <p>Sector: ${security.sector} · Volatility: ${(security.volatility*100).toFixed(1)}%</p>
       `;
     }
 
@@ -219,7 +211,8 @@ document.addEventListener("DOMContentLoaded", () => {
     updatePortfolio();
     renderRecentTrades();
     savePortfolio();
-    tradeQtyInput.value = "";
+    tradeQtyInput.value = "1";
+    updateOrderPreview();
     }
 
     function updatePortfolio() {
@@ -252,7 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const entry = `[${time}] ${message}`;
       newsArchive.push(entry);
       if (newsArchive.length > 100) newsArchive.shift();
-      if (entry.includes("💥") || entry.includes("📉")) { topStories.push(entry); if (topStories.length > 5) topStories.shift(); }
+      if (entry.includes("💥") || entry.includes("📉") || entry.includes("[DISPATCH]")) { topStories.push(entry); if (topStories.length > 5) topStories.shift(); }
       localStorage.setItem("newsArchive", JSON.stringify(newsArchive.slice(-100)));
       renderTopStories();
       renderNewsArchive();
@@ -263,7 +256,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const filter = filterSelect.value;
       archive.innerHTML = "";
       newsArchive.forEach(entry => {
-        if (filter === "all" || (filter === "trades" && entry.includes("🏦")) || (filter === "surges" && entry.includes("💥")) || (filter === "crashes" && entry.includes("📉"))) {
+        if (filter === "all" || (filter === "trades" && entry.includes("🏦")) || (filter === "surges" && entry.includes("💥")) || (filter === "crashes" && entry.includes("📉")) || (filter === "dispatches" && entry.includes("[DISPATCH]"))) {
           archive.prepend(Object.assign(document.createElement("div"), { textContent: entry }));
         }
       });
@@ -299,7 +292,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function populateNPCDropdown() {
       npcNames.forEach(name => {
-        npcProfiles[name] = { holdings: {}, history: [], pnl: 0 };
         const opt = document.createElement("option");
         opt.value = name;
         opt.textContent = name;
@@ -309,65 +301,56 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function renderNPCProfile(name) {
       const npc = npcProfiles[name];
-      if (!npc) return;
-      npcProfileOutput.innerHTML = `
-        <h3>${name}</h3>
-        <p>Net trading cash flow (this session): ${formatMarks(npc.pnl)}</p>
-        <p>Holdings:</p>
-        <ul>${Object.entries(npc.holdings).map(([k, v]) => `<li>${k}: ${v}</li>`).join("")}</ul>
-        <p>Recent:</p>
-        <ul>${npc.history.slice(-5).map(e => `<li>${e}</li>`).join("")}</ul>
-      `;
+      npcProfileOutput.replaceChildren();
+      if (!npc) { npcProfileOutput.textContent = "Select an institution to inspect its ledger."; return; }
+      const value = FMXEconomy.equity(npc,securities);
+      const heading = document.createElement("h3"); heading.textContent = name; npcProfileOutput.appendChild(heading);
+      const lines = ["Cash: "+formatMarks(npc.cash),"Account value: "+formatMarks(value),"Return since opening: "+formatMarks(value-FMXEconomy.openingCash),
+        "Holdings: "+(Object.entries(npc.holdings).map(([k,v])=>k+": "+v).join(" · ") || "None"),"Recent trades:"];
+      for (const line of lines) npcProfileOutput.appendChild(Object.assign(document.createElement("p"),{textContent:line}));
+      for (const entry of npc.history.slice(-5).reverse()) npcProfileOutput.appendChild(Object.assign(document.createElement("p"),{textContent:entry}));
     }
-
+    function updateOrderPreview() {
+      if (!selected) return;
+      const qty = Number(tradeQtyInput.value);
+      const valid = Number.isSafeInteger(qty) && qty > 0;
+      const owned = portfolio[selected.code]?.units || 0;
+      const total = valid ? Math.round(qty*selected.price*100)/100 : 0;
+      const cost = document.getElementById("orderEstimate");
+      cost.textContent = valid ? "Order value: "+formatMarks(total)+" · Owned: "+owned : "Enter a positive whole quantity.";
+      document.getElementById("buyButton").disabled = !valid || !Number.isFinite(total) || total > marks;
+      document.getElementById("sellButton").disabled = !valid || qty > owned;
+      document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
+    }
     function simulateNPC() {
-      const name = npcNames[Math.floor(Math.random() * npcNames.length)];
-      const target = securities[Math.floor(Math.random() * securities.length)];
-      const npc = npcProfiles[name];
-      const owned = npc.holdings[target.code] || 0;
-      const action = owned > 0 && Math.random() < 0.5 ? "sells" : "buys";
-      const qty = Math.min(Math.floor(Math.random() * 20 + 1), action === "sells" ? owned : 20);
-      const msg = `🏦 ${name} ${action} ${qty} units of ${target.code} at ${formatMarks(target.price)}`;
-      const time = new Date().toLocaleTimeString();
-      const entry = `[${time}] ${msg}`;
-
-      if (npcLog) {
-        npcLog.prepend(Object.assign(document.createElement("li"), { textContent: entry }));
+      const result = FMXEconomy.turn(economy,securities);
+      const {name,target,action,qty,price,dispatch} = result;
+      if (qty) {
+        const msg = `🏦 ${name} ${action==="buy"?"buys":"sells"} ${qty} units of ${target} at ${formatMarks(price)}`;
+        const entry = "[Turn "+economy.turn+"] "+msg;
+        const npc = npcProfiles[name];
+        npc.history.push(entry);
+        if (npc.history.length>50) npc.history.shift();
+        npcTradeLog.push(entry);
+        if(npcTradeLog.length>100) npcTradeLog.shift();
+        localStorage.setItem("npcTradeLog",JSON.stringify(npcTradeLog));
+        if(npcLog) {
+          npcLog.prepend(Object.assign(document.createElement("li"),{textContent:entry}));
+          if(npcLog.children.length>100) npcLog.lastElementChild.remove();
+        }
+        logEvent(msg);
       }
-      npcTradeLog.push(entry);
-      if (npcTradeLog.length > 100) npcTradeLog.shift();
-      if (npcLog && npcLog.children.length > 100) npcLog.lastElementChild.remove();
-      localStorage.setItem("npcTradeLog", JSON.stringify(npcTradeLog.slice(-100)));
-      logEvent(msg);
-      npc.history.push(entry);
-      if (npc.history.length > 100) npc.history.shift();
-
-      if (action === "buys") {
-        npc.holdings[target.code] = (npc.holdings[target.code] || 0) + qty;
-        npc.pnl -= qty * target.price;
-      } else {
-        npc.pnl += qty * target.price;
-        npc.holdings[target.code] = Math.max(0, (npc.holdings[target.code] || 0) - qty);
+      if(dispatch) {
+        const direction = dispatch.factor>1 ? "💥" : "📉";
+        logEvent(direction+" [DISPATCH] "+dispatch.title+". "+dispatch.detail+" Affected: "+dispatch.affected.join(", ")+".");
       }
-
-      // Ordinary volatility affects all quotes each market turn.
-      securities.forEach(sec => {
-        const drift = (Math.random() * 2 - 1) * sec.volatility;
-        const pressure = sec === target ? (action === "buys" ? 1 : -1) * qty / 4000 : 0;
-        sec.price = Math.max(1, Math.round(sec.price * (1 + drift + pressure) * 100) / 100);
-      });
-      if (Math.random() < 0.02) {
-        const boomOrBust = Math.random() < 0.5 ? "💥 Magic Surge!" : "📉 Crash!";
-        const factor = boomOrBust.includes("Surge") ? 1.25 : 0.75;
-        target.price = Math.max(1, Math.round(target.price * factor * 100) / 100);
-        logEvent(`${boomOrBust} ${target.code} adjusted to ${formatMarks(target.price)}`);
-      }
-      securities.forEach(sec => { sec.history.push(sec.price); if (sec.history.length > 90) sec.history.shift(); });
       storeSecurities();
-      if (selected) { updateStats(selected); drawChart(selected); updateDetailsPage(selected); }
+      FMXEconomy.write(localStorage,economy);
+      if(selected){updateStats(selected);drawChart(selected);updateDetailsPage(selected);}
       updatePortfolio();
       renderNPCProfile(npcSelect.value);
       updateMarketSummary();
+      updateOrderPreview();
       notifyTickerUpdate();
     }
 
@@ -385,6 +368,10 @@ document.addEventListener("DOMContentLoaded", () => {
     updateDetailsPage(selected);
     updateMarketSummary();
     notifyTickerUpdate();
+    npcSelect.value = npcNames[0];
+    renderNPCProfile(npcSelect.value);
+    tradeQtyInput.addEventListener("input",updateOrderPreview);
+    updateOrderPreview();
     document.getElementById("advanceMarket").addEventListener("click", simulateNPC);
 
 
@@ -395,12 +382,13 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    let intervalId = setInterval(runSimulations, 15000);
-    let paused = false;
+    let paused = true;
+    let intervalId = null;
     const pauseButton = document.getElementById("pauseMarket");
     pauseButton.addEventListener("click", () => {
       paused = !paused;
-      pauseButton.textContent = paused ? "Resume auto market" : "Pause auto market";
+      pauseButton.textContent = paused ? "Start auto market" : "Pause auto market";
+      pauseButton.setAttribute("aria-pressed",String(!paused));
       if (paused) { clearInterval(intervalId); intervalId = null; }
       else if (!document.hidden && !intervalId) intervalId = setInterval(runSimulations, 15000);
     });
