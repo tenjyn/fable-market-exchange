@@ -221,3 +221,5 @@ canvas { background:#111a15; }
 #archiveList{overflow-wrap:anywhere}
 
 .atlas-tile{min-height:88px;text-align:left;margin:0;background:#243b2b;color:var(--paper);border:1px solid var(--line)}.atlas-tile[aria-pressed=true]{border:2px solid var(--gold);background:#344b38}.atlas-tile:hover{color:#142019}
+
+#atlasMap{max-width:100%;height:auto}
