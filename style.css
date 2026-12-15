@@ -199,3 +199,23 @@ canvas { background:#111a15; }
 .gm-event { border-top:1px solid var(--line); padding:1rem 0; overflow-wrap:anywhere; }
 .gm-event details { margin:.8rem 0; }
 #gmStatus { color:var(--gold); }
+
+/* FMX v0.5 identity and companion publications */
+.fmx-brand{display:inline-flex;align-items:center;gap:.75rem;text-decoration:none;color:var(--paper);text-align:left;margin-bottom:.75rem}
+.fmx-brand img{flex:none}.fmx-brand strong{font-family:Georgia,serif;font-size:1.25rem;font-weight:500;display:block}
+.fmx-brand small{display:block;color:var(--gold);font-size:.69rem;letter-spacing:.09em;text-transform:uppercase}
+.registry-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.75rem;align-items:end}
+.registry-controls label{display:block;margin:0}.registry-controls input,.registry-controls select{width:100%;margin:.25rem 0 0}
+.registry-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:.85rem}
+.registry-entry{border:1px solid var(--line);background:#17251d;padding:1rem;border-radius:5px;overflow-wrap:anywhere}
+.registry-entry h3{font-size:1.2rem;margin:.25rem 0}.registry-entry p{margin:.35rem 0}
+.registry-entry>p:first-child,.gazette-article>p:first-child{font-size:.78rem;color:var(--gold);letter-spacing:.04em}
+#registryProfile dl{display:grid;grid-template-columns:minmax(100px,1fr) minmax(0,2fr);gap:.4rem 1rem}
+#registryProfile dt{color:var(--muted)}#registryProfile dd{margin:0;overflow-wrap:anywhere}
+.gazette-masthead{text-align:center;background:#efe5cc;color:#1d2b22;border:4px double #7c6a44}
+.gazette-masthead h2{font-size:clamp(1.8rem,5vw,3rem);color:#1d2b22;margin:.5rem 0}
+.gazette-masthead .eyebrow,.gazette-masthead a{color:#5d4d29}
+.gazette-article{border-top:1px solid var(--line);padding:.8rem 0;overflow-wrap:anywhere}
+.gazette-article h3{font-size:1.3rem;margin:.35rem 0}
+#gazetteHeadline h3{font-size:clamp(1.5rem,3vw,2rem)}
+#archiveList{overflow-wrap:anywhere}

@@ -9,7 +9,7 @@ document.addEventListener("DOMContentLoaded",()=>{
       const tr=document.createElement("tr");
       const change=(s.price/s.basePrice-1)*100;
       const fields=[s.code,s.name,"₥"+s.price.toFixed(2),s.sector,s.region,(change>=0?"+":"")+change.toFixed(2)+"%",(s.volatility*100).toFixed(1)+"%",s.desc];
-      for(const f of fields){const td=document.createElement("td");td.textContent=f;tr.appendChild(td);}
+      for(const [i,f] of fields.entries()){const td=document.createElement("td");if(i===0){const a=document.createElement("a");a.href="registry.html?security="+encodeURIComponent(s.code);a.textContent=f;td.append(a);}else td.textContent=f;tr.appendChild(td);}
       body.appendChild(tr);
     }
     if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="No matching securities.";tr.appendChild(td);body.appendChild(tr);}

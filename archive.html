@@ -3,30 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Archive - Fable Exchange</title>
+  <title>The Fable Financial Gazette | FMX</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/fmx-seal.svg">
 </head>
 <body>
   <div id="newsTicker"><div id="newsContent">Loading...</div></div>
   <header>
-    <p class="eyebrow">Fable Market Exchange</p><h1>Market dispatches</h1>
+    <a class="fmx-brand" href="index.html"><img src="assets/fmx-seal.svg" width="54" height="54" alt=""><span><strong>Fable Market Exchange</strong><small>The ledger of a living world</small></span></a><h1>The Fable Financial Gazette</h1>
     <nav>
       <a href="index.html">Dashboard</a> |
       <a href="portfolio.html">Portfolio</a> |
       <a href="exchange.html">Exchange</a> |
       <a href="exchange-index.html">Index</a> |
-      <a href="npc.html">Institutions</a> | <a href="admin.html">Game Master</a> | <a href="archive.html" class="active">Archive</a> |
+      <a href="npc.html">Institutions</a> | <a href="admin.html">Game Master</a> | <a href="registry.html">Registry</a> | <a href="archive.html" class="active">Gazette</a> |
       <a href="https://rpginquisitor.com/the-civic-report/" target="_blank" rel="noopener noreferrer">The Civic Report</a>
     </nav>
   </header>
   <main>
-    <p class="demo-notice">FMX v0.4 • Fictional market simulation • No real money • One active trading tab recommended</p>
-    <h2>Archive</h2>
-    <ul id="archiveList"></ul>
+    <p class="demo-notice">FMX v0.5 • Fictional market simulation • No real money • One active trading tab recommended</p>
+    <section class="gazette-masthead"><p class="eyebrow">The commercial bulletin of Fable</p><h2>The Fable Financial Gazette</h2><p>Trade, credit, commerce and the curious affairs of the realm.</p><p id="gazetteEdition"></p><a href="https://rpginquisitor.com/the-civic-report/" target="_blank" rel="noopener noreferrer">The Civic Report — external publication</a></section>
+    <section><h2>Market pulse</h2><div id="gazettePulse" class="registry-grid"></div><p class="muted">Current simulated price movements from catalog opening; not proof of what caused them.</p></section>
+    <section id="gazetteLead"><h2>Lead story</h2><div id="gazetteHeadline"></div></section>
+    <section><h2>Dispatch desk</h2><div class="registry-controls"><div><label for="gazetteQuery">Search reports</label><input type="search" id="gazetteQuery" placeholder="Search headlines and reports"></div><div><label for="gazetteCategory">Section</label><select id="gazetteCategory"><option value="all">All sections</option><option>Economic dispatch</option><option>Special bulletin</option><option>Institutional activity</option><option>Market alert</option></select></div></div><p id="gazetteCount" role="status"></p><div id="gazetteArticles"></div></section>
+    <section><details><summary>Local exchange activity archive (includes your own orders)</summary><ul id="archiveList"></ul></details></section>
   </main>
   <script src="storage.js"></script>
   <script src="securities.js"></script>
   <script src="news-ticker.js"></script>
+  <script src="economy.js"></script>
+  <script src="gazette-model.js"></script>
   <script src="archive.js"></script>
 </body>
 </html>

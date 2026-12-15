@@ -175,7 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <h3>${security.name} (${security.code})</h3>
         <p>${security.desc}</p>
         <p>Price: ${formatMarks(security.price)}</p>
-        <p>Region: ${security.region}</p><p>Sector: ${security.sector} · Volatility: ${(security.volatility*100).toFixed(1)}%</p>
+        <p><a href="registry.html?security=${encodeURIComponent(security.code)}">View Merchant’s Registry dossier</a></p><p>Region: ${security.region}</p><p>Sector: ${security.sector} · Volatility: ${(security.volatility*100).toFixed(1)}%</p>
       `;
     }
 
@@ -242,7 +242,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function logEvent(message) {
       const time = new Date().toLocaleTimeString();
-      const entry = `[${time}] ${message}`;
+      const entry = `[Turn ${economy.turn} | ${time}] ${message}`;
       newsArchive.push(entry);
       if (newsArchive.length > 100) newsArchive.shift();
       if (entry.includes("💥") || entry.includes("📉") || (entry.includes("[DISPATCH]") || entry.includes("[GM EVENT]"))) { topStories.push(entry); if (topStories.length > 5) topStories.shift(); }
@@ -370,8 +370,9 @@ document.addEventListener("DOMContentLoaded", () => {
     updatePortfolio();
     renderRecentTrades();
     if (npcLog) npcTradeLog.slice().reverse().forEach(entry => npcLog.appendChild(Object.assign(document.createElement("li"), { textContent: entry })));
-    dropdown.value = securities[0].code;
-    selected = securities[0];
+    const requestedCode=new URLSearchParams(window.location.search).get("security");
+    selected=securities.find(s=>s.code===requestedCode)||securities[0];
+    dropdown.value=selected.code;
     updateStats(selected);
     drawChart(selected);
     updateDetailsPage(selected);
