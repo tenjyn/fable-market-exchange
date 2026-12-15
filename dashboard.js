@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!summary) return;
 
   try {
-    const { marks, portfolio } = loadPortfolioData();
+    const { marks, portfolio, bank } = loadPortfolioData();
     const codes = Object.keys(portfolio);
     const holdings = codes.length ? codes.join(', ') : 'none yet';
     const fragment = document.createDocumentFragment();
@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const market = loadMarketSecurities();
       const value = market.reduce((sum, sec) => sum + (portfolio[sec.code]?.units || 0) * sec.price, marks);
       const equity = document.createElement('p');
-      equity.textContent = `Total account value: ₥${value.toFixed(2)}`;
+      equity.textContent = `Total account value: ₥${(value-(bank?.debt||0)).toFixed(2)}`;
       fragment.append(equity);
     }
 

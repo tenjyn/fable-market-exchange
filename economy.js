@@ -81,7 +81,7 @@ const FMXEconomy = (() => {
     return state;
   }
   function read(storage,securities) {
-    try { return restore(JSON.parse(storage.getItem("fmxEconomyV2")), securities); }
+    try { return restore(typeof window!=="undefined"&&window.FMXShared?window.FMXShared.economy:JSON.parse(storage.getItem("fmxEconomyV2")), securities); }
     catch { return restore(null,securities); }
   }
   function write(storage,state) { storage.setItem("fmxEconomyV2",JSON.stringify(state)); }

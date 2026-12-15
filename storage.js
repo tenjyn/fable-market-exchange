@@ -1,6 +1,7 @@
 let cachedData;
 
 function loadPortfolioData() {
+  if(typeof window!=="undefined"&&window.FMXShared){return structuredClone(window.FMXShared.portfolio);}
   if (cachedData) {
     return cachedData;
   }
@@ -30,6 +31,7 @@ function loadPortfolioData() {
 }
 
 function savePortfolioData(data) {
+  if(typeof window!=="undefined"&&window.FMXShared)throw Error("Use server-authorized trading.");
   localStorage.setItem("fablePortfolio", JSON.stringify(data));
   cachedData = data;
 }
@@ -41,7 +43,7 @@ if (typeof module !== "undefined") {
 /** Safe JSON array read for shared market views. */
 function loadSavedArray(key) {
   try {
-    const value = JSON.parse(localStorage.getItem(key));
+    const value = typeof window!=="undefined"&&window.FMXShared ? window.FMXShared.arrays[key] : JSON.parse(localStorage.getItem(key));
     return Array.isArray(value) ? value : [];
   } catch { return []; }
 }

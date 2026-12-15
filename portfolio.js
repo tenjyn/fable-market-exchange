@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const ctx = document.getElementById("allocationChart").getContext("2d");
 
   const securities = loadMarketSecurities();
-  const { portfolio, marks, tradeHistory } = loadPortfolioData();
+  const { portfolio, marks, tradeHistory, bank } = loadPortfolioData();
 
   renderPortfolio();
   renderTradeHistory();
@@ -47,7 +47,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById('cashValue').textContent = formatMarks(marks);
     if (!holdingsTable.children.length) holdingsTable.innerHTML = '<tr><td colspan="6">No investments yet. Visit the exchange to buy securities.</td></tr>';
-    totalValueEl.textContent = formatMarks(totalValue);
+    totalValueEl.textContent = formatMarks(totalValue-(bank?.debt||0));
+    if(bank?.debt){const p=document.createElement('p');p.textContent='Outstanding loan: '+formatMarks(bank.debt)+' (deducted from account value)';totalValueEl.parentElement.append(p);}
     totalPLEl.textContent = `${totalPL >= 0 ? '+' : ''}${formatMarks(totalPL)}`;
     totalPLEl.style.color = totalPL >= 0 ? "lime" : "crimson";
   }

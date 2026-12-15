@@ -57,3 +57,5 @@ Account state defaults to ~/.fmx/state.json, outside the static demo web root. I
 
 ## v0.7 prototype systems
 Bank & Saves offers local loans, capitalized interest and versioned JSON export/import/reset. Exports contain hidden events. Atlas supports session loading the original approved Arman map; no generated replacement. Production/consumption lots and provisional cross-region routes affect supply. Game Master controls can close routes and merge/acquire institutions or mark low-equity firms bankrupt. Acquisitions pay exiting owners; bankrupt estates are frozen. These are simplified scenario rules, not legal or accounting simulations.
+
+The account server also serves the FMX dashboard, trading floor, portfolio, registry, atlas, Gazette and institutional pages from request-scoped server snapshots. Shared orders, bank actions, route and restructuring actions use role-checked APIs. Admin and bank pages direct to the account console; local save files are not imported into shared accounts. Quotes refresh by reload; shared UI parity and security review remain release gates.
