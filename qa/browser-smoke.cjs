@@ -117,6 +117,17 @@ const close = () => new Promise(resolve=>server.close(resolve));
     assert.equal(await page.locator("#atlasRegions button").count(),10);
     await page.locator("#atlasRegions button").filter({hasText:"Leviathan Waste"}).click();
     assert.match(await page.locator("#atlasDetail").innerText(),/LWR/);
+    const mapPath=require("node:path").resolve(__dirname,"../assets/arman-map.webp");
+    if(require("node:fs").existsSync(mapPath)){
+      await page.locator("#atlasMapFile").setInputFiles(mapPath);
+      await page.waitForFunction(()=>document.querySelectorAll("#atlasHotspots .atlas-pin").length===10);
+      await page.locator('#atlasHotspots [aria-label="Quellen Kingdoms"]').press("Enter");
+      await page.locator("#atlasMapChoice button").filter({hasText:"Quellia"}).click();
+      assert.match(await page.locator("#atlasDetail").innerText(),/QIA/);
+    }
+    await page.locator("#atlasMapFile").setInputFiles({name:"wrong.webp",mimeType:"image/webp",buffer:Buffer.from("not the approved map")});
+    await page.waitForFunction(()=>document.getElementById("atlasMapStatus").textContent.includes("does not match"));
+    assert.equal(await page.locator("#atlasHotspots .atlas-pin").count(),0);
     await open("/admin.html");
     await page.locator("#emergencyAction").selectOption("suspend");
     await page.locator("#emergencyCode").selectOption("WHT");

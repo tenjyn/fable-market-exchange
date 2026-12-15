@@ -9,3 +9,5 @@ The previous Pages build and artifact upload passed but deploy failed before ste
 
 ## Canonical map
 Source: exact Arman Map.webp recovered from creator's file library, 1254x1254, 375562 bytes. SHA-256: 8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579. Place original unchanged at assets/arman-map.webp. If not bundled, upload it locally via Atlas. The label anchors were measured against the original; they are not surveyed territory borders. Quellen group opens separate Quella and Quellia markets; Evergolds and Silvershaes both link to their shared index. Do not substitute generated maps.
+
+Update: subsequent run 49677835446 completed build and artifact upload and entered a waiting deploy job. Check the workflow's Review deployments control and the github-pages environment; do not bypass approval. The exact original binary was recovered but could not be transferred using the available text/base64-only GitHub interface, so the repository still needs the file uploaded directly under the named path. Local upload activates the verified hotspots now.

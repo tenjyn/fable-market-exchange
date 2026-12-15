@@ -15,3 +15,5 @@ Scope: source inspection of v0.7 account server, shared pages, authentication, r
 Outstanding production gates: independent third-party review; MFA and secure recovery; email/account verification and abuse prevention; durable audit log with actor identities; revocation and session management; proxy-aware rate limiting behind a correctly configured trusted proxy; database transactions, backups and restore drills; dependency/host patching and monitoring; HTTPS deployment and real load testing. Current rate limits use socket peer and can group users behind a reverse proxy. The single-process local pilot is not production-certified. Do not publish it as a shared service yet.
 
 Public GitHub Pages contains only the static game, no account server or credentials. Local GM and save editing are intentionally not security boundaries.
+
+Additional regression: HTML snapshot embedding uses a replacement callback, so literal dollar replacement sequences and markup in public news cannot alter the surrounding document. Session tokens are constrained to their expected hexadecimal format.
