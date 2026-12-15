@@ -175,7 +175,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <h3>${security.name} (${security.code})</h3>
         <p>${security.desc}</p>
         <p>Price: ${formatMarks(security.price)}</p>
-        <p>Sector: ${security.sector} · Volatility: ${(security.volatility*100).toFixed(1)}%</p>
+        <p>Region: ${security.region}</p><p>Sector: ${security.sector} · Volatility: ${(security.volatility*100).toFixed(1)}%</p>
       `;
     }
 
@@ -305,7 +305,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!npc) { npcProfileOutput.textContent = "Select an institution to inspect its ledger."; return; }
       const value = FMXEconomy.equity(npc,securities);
       const heading = document.createElement("h3"); heading.textContent = name; npcProfileOutput.appendChild(heading);
-      const lines = ["Cash: "+formatMarks(npc.cash),"Account value: "+formatMarks(value),"Return since opening: "+formatMarks(value-FMXEconomy.openingCash),
+      const lines = ["Strategy: "+FMXEconomy.strategies[name].label,"Cash: "+formatMarks(npc.cash),"Account value: "+formatMarks(value),"Return since opening: "+formatMarks(value-FMXEconomy.openingCash),
         "Holdings: "+(Object.entries(npc.holdings).map(([k,v])=>k+": "+v).join(" · ") || "None"),"Recent trades:"];
       for (const line of lines) npcProfileOutput.appendChild(Object.assign(document.createElement("p"),{textContent:line}));
       for (const entry of npc.history.slice(-5).reverse()) npcProfileOutput.appendChild(Object.assign(document.createElement("p"),{textContent:entry}));
@@ -359,6 +359,7 @@ document.addEventListener("DOMContentLoaded", () => {
       renderNPCProfile(npcSelect.value);
       updateMarketSummary();
       updateOrderPreview();
+      document.dispatchEvent(new CustomEvent('fmx:market-update'));
       notifyTickerUpdate();
     }
 

@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     for(const name of FMXEconomy.names){
       const p=state.profiles[name],value=FMXEconomy.equity(p,market);
       const row=document.createElement("tr");
-      for(const valueText of [name,marks(p.cash),marks(value),marks(value-FMXEconomy.openingCash)]){
+      for(const valueText of [name,FMXEconomy.strategies[name].label,marks(p.cash),marks(value),marks(value-FMXEconomy.openingCash)]){
         const cell=document.createElement("td");cell.textContent=valueText;row.appendChild(cell);
       }
       body.appendChild(row);

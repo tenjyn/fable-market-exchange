@@ -30,3 +30,6 @@ node qa/browser-smoke.cjs
 The smoke test starts its own local server and checks desktop and mobile browsing in Chromium, buy/sell operations, invalid orders, six turns with a dispatch, all market views, persistent NPC ledgers, and zero cash after reload. The GitHub Actions browser workflow runs these checks on the demo branch. The runtime itself remains dependency-free.
 ## Game Master checks
 Schedule a single-security shock for next turn, verify its actual before/after audit price and closing history, verify other securities are not targeted by that intervention, verify hidden titles do not appear in public news. Repeat for gradual, sustained, delayed and cancellation scenarios. Node tests cover engine semantics; browser smoke test covers scheduling, preview, activation and hidden news. Local-only authorization boundary is documented.
+
+## v0.4 expanded economy
+Confirm 50 securities, 11 index rows (composite plus ten regions), ten strategy labels, and five Leviathan Waste targets in Game Master. Node tests validate index math, all 46 event targets, strategy order/cash constraints and migration compatibility.

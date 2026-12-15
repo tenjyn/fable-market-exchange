@@ -7,13 +7,54 @@ const FMXEconomy = (() => {
     "Magisterial Reserves of Lockhede"
   ];
   const openingCash = 20000;
+  const strategies = Object.fromEntries(names.map((name,i)=>[name, [{"label":"Prudent lender","sectors":["Finance","Infrastructure"],"regions":["Frog Kingdoms"],"style":"defensive","reserve":0.35,"maxOrder":6},{"label":"Contrarian moneylender","sectors":["Finance","Commerce"],"regions":[],"style":"contrarian","reserve":0.22,"maxOrder":12},{"label":"Ducal bond specialist","sectors":["Infrastructure","Finance"],"regions":["Grand Duchy of Harm’s Way"],"style":"defensive","reserve":0.3,"maxOrder":8},{"label":"Speculative momentum trader","sectors":["Magical","Mining"],"regions":[],"style":"momentum","reserve":0.08,"maxOrder":18},{"label":"Agricultural specialist","sectors":["Grain"],"regions":["Seldenia","Commonwealth"],"style":"value","reserve":0.18,"maxOrder":15},{"label":"Magical growth investor","sectors":["Magical"],"regions":[],"style":"momentum","reserve":0.12,"maxOrder":16},{"label":"Property and infrastructure investor","sectors":["Infrastructure","Commerce"],"regions":["Grand Duchy of Harm’s Way","Commonwealth"],"style":"value","reserve":0.25,"maxOrder":10},{"label":"Industrial opportunist","sectors":["Mining","Infrastructure"],"regions":["Thirty Thousand Baronies","Leviathan Waste"],"style":"contrarian","reserve":0.15,"maxOrder":14},{"label":"Maritime trade specialist","sectors":["Maritime","Commerce"],"regions":["Evergolds and Silvershaes","Sandust Republic"],"style":"momentum","reserve":0.18,"maxOrder":12},{"label":"Conservative reserve manager","sectors":["Finance","Infrastructure"],"regions":[],"style":"defensive","reserve":0.5,"maxOrder":5}][i]]));
   const dispatches = [
     {title:"Commonwealth harvest outlook improves", detail:"A favorable crop forecast increases expected supply.", sector:"Grain", factor:0.94},
     {title:"Road repairs commissioned in the Thirty Thousand Baronies",detail:"New transport orders raise infrastructure demand.",sector:"Infrastructure",factor:1.07},
     {title:"Alchemical suppliers report a shortage",detail:"Scarcer reagents raise magical commodity prices.",sector:"Magical",factor:1.09},
     {title:"Caravan traffic delayed in the Sandust Republic",detail:"Delayed spice shipments tighten supply.",codes:["SPC"],factor:1.12},
     {title:"Oswald credit conditions tighten",detail:"Higher funding costs weigh on bond prices.",codes:["OBL","BRK","IRN"],factor:0.93},
-    {title:"Luxury demand softens in the Evergolds",detail:"Merchants lower bids for prestige goods.",codes:["FMR","PRL","DRG"],factor:0.92}
+    {title:"Luxury demand softens in the Evergolds",detail:"Merchants lower bids for prestige goods.",codes:["FMR","PRL","DRG"],factor:0.92},
+    {"title":"Commonwealth grain reserves released","detail":"Extra supply lowers staple prices.","codes":["WHT","BNS","CWM"],"factor":0.93},
+    {"title":"Commonwealth warehouse expansion","detail":"Storage demand improves warehouse receipts.","codes":["CWC","CWP"],"factor":1.08},
+    {"title":"Commonwealth cloth orders surge","detail":"Textile and hemp merchants report new orders.","codes":["CWT","HMP"],"factor":1.09},
+    {"title":"Ducal shipyard contracts awarded","detail":"Shipbuilding and transit demand rises.","codes":["HWS","HWT"],"factor":1.12},
+    {"title":"Ducal lending standards tighten","detail":"Commercial credit reprices.","codes":["HWC","OBL"],"factor":0.94},
+    {"title":"Harm’s Way building materials scarce","detail":"Mortgage and transit costs weigh on credit.","codes":["GHM","HWT"],"factor":0.92},
+    {"title":"Baronial guild fair opens","detail":"Guild merchants report brisk business.","codes":["BRG","BRC"],"factor":1.09},
+    {"title":"Baronial toll dispute","detail":"Road and security contracts face delays.","codes":["BRK","BRM"],"factor":0.91},
+    {"title":"Copper discovery reported","detail":"Increased copper supply lowers receipts.","codes":["BRC"],"factor":0.87},
+    {"title":"Sandust date harvest expands","detail":"Increased date supply softens prices.","codes":["SDT"],"factor":0.91},
+    {"title":"Sandust convoy shortage","detail":"Freight and water provision demand rises.","codes":["SDF","SDW"],"factor":1.13},
+    {"title":"Sandust salt route restored","detail":"Freight disruption eases; salt rail receipts improve.","codes":["SRL","SDF"],"factor":1.07},
+    {"title":"Quellan iron output expands","detail":"Larger metal supply pressures iron prices.","codes":["QLI"],"factor":0.92},
+    {"title":"Quellan workshop orders rise","detail":"Toolmaking enjoys increased demand.","codes":["QLT"],"factor":1.1},
+    {"title":"Quellan credit confidence weakens","detail":"Treasury notes face selling pressure.","codes":["QLB"],"factor":0.9},
+    {"title":"Quellian artisans win orders","detail":"Artificer and glass workshops receive commissions.","codes":["QIA","QIG"],"factor":1.12},
+    {"title":"Quellian glass surplus","detail":"Excess glass inventories depress prices.","codes":["QIG"],"factor":0.89},
+    {"title":"Quellian treasury demand improves","detail":"Credit markets favor treasury notes.","codes":["QIB"],"factor":1.07},
+    {"title":"Evergold freight demand rises","detail":"Maritime freight receipts improve.","codes":["EGS"],"factor":1.11},
+    {"title":"Luxury vintages glut","detail":"Merchants reduce bids for luxury stocks.","codes":["EGV","PRL"],"factor":0.91},
+    {"title":"Silvershae silver shipment delayed","detail":"Delayed deliveries tighten silver supply.","codes":["SST"],"factor":1.13},
+    {"title":"Frog Kingdom rice surplus","detail":"Wetland harvest exceeds forecasts.","codes":["FGR"],"factor":0.91},
+    {"title":"Royal Frog credit expansion","detail":"Bank notes enjoy increased demand.","codes":["FGC"],"factor":1.08},
+    {"title":"Reed supply interrupted","detail":"Reed and living lumber buyers bid higher.","codes":["FGH","LLF"],"factor":1.1},
+    {"title":"Seldenian paper orders surge","detail":"Demand for paper and manufactured goods rises.","codes":["SLP","SLM"],"factor":1.1},
+    {"title":"Seldenian works postponed","detail":"Infrastructure credit demand weakens.","codes":["SLB"],"factor":0.93},
+    {"title":"Leviathan mineral assay surprises","detail":"Speculators bid up concession rights.","codes":["LWR","LWC"],"factor":1.18},
+    {"title":"Leviathan convoy disruptions","detail":"Equipment and logistics supplies become scarce.","codes":["LWM","LWS"],"factor":1.15},
+    {"title":"Leviathan ore glut","detail":"New ore inventories reduce receipts.","codes":["LWI"],"factor":0.87},
+    {"title":"Leviathan concession uncertainty","detail":"Risk perceptions depress concession notes.","codes":["LWR"],"factor":0.82},
+    {"title":"Magical reagent bottleneck","detail":"Reagent shortages raise input prices.","codes":["ALC","SLK"],"factor":1.12},
+    {"title":"Livestock market surplus","detail":"Cattle contracts face supply pressure.","codes":["CNT"],"factor":0.92},
+    {"title":"Rail maintenance demand rises","detail":"Rail financing and toolworks attract bids.","codes":["IRN","QLT"],"factor":1.08},
+    {"title":"Treasure-backed note skepticism","detail":"Speculation about reserves reduces demand.","codes":["DRG"],"factor":0.85},
+    {"title":"Maritime insurance costs increase","detail":"Freight margins are squeezed.","sector":"Maritime","factor":0.93},
+    {"title":"Commercial lending optimism","detail":"Financial instruments attract new bids.","sector":"Finance","factor":1.06},
+    {"title":"Mining equipment supply improves","detail":"Mining investment sentiment rises.","sector":"Mining","factor":1.06},
+    {"title":"Merchant confidence improves","detail":"Commerce shares gain demand.","sector":"Commerce","factor":1.05},
+    {"title":"Commonwealth market closures","detail":"Regional demand and receipts weaken.","region":"Commonwealth","factor":0.95},
+    {"title":"Leviathan exploration enthusiasm","detail":"Speculative investment spreads across the Waste.","region":"Leviathan Waste","factor":1.09}
   ];
   const money = n => Math.round(n * 100) / 100;
   const validCash = n => Number.isFinite(n) && n >= 0;
@@ -56,18 +97,41 @@ const FMXEconomy = (() => {
     return qty;
   }
   function applyDispatch(securities,event) {
-    const affected = securities.filter(s => event.codes ? event.codes.includes(s.code) : s.sector === event.sector);
+    const affected = securities.filter(s => event.codes ? event.codes.includes(s.code) : event.region ? s.region === event.region : s.sector === event.sector);
     for (const s of affected) s.price = Math.max(1,money(s.price*event.factor));
     return affected.map(s=>s.code);
+  }
+  function chooseOrder(name,p,securities,rng=Math.random){
+    const st=strategies[name];
+    const change=s=>{const h=s.history||[];return h.length>1?s.price/h[Math.max(0,h.length-6)]-1:0;};
+    const weight=s=>{
+      let w=1+(st.sectors.includes(s.sector)?4:0)+(st.regions.includes(s.region)?3:0);
+      if(st.style==="defensive")w*=1/(1+20*s.volatility);
+      if(st.style==="momentum")w*=Math.max(.2,1+6*change(s));
+      if(st.style==="contrarian"||st.style==="value")w*=Math.max(.2,1-6*change(s));
+      return w;
+    };
+    const reserve=openingCash*st.reserve;
+    const buyable=securities.filter(s=>s.price<=Math.max(0,p.cash-reserve));
+    const owned=securities.filter(s=>(p.holdings[s.code]||0)>0);
+    const sellChance=st.style==="momentum"?.25:st.style==="contrarian"?.45:.35;
+    const sell=owned.length>0&&(!buyable.length||rng()<sellChance);
+    const candidates=sell?owned:buyable;
+    if(!candidates.length)return {target:securities[0],action:"buy",qty:0};
+    const weights=candidates.map(s=>sell?Math.max(.1,1/weight(s)):weight(s));
+    let draw=rng()*weights.reduce((a,b)=>a+b,0),target=candidates.at(-1);
+    for(let i=0;i<candidates.length;i++){draw-=weights[i];if(draw<0){target=candidates[i];break;}}
+    const qty=Math.min(1+Math.floor(rng()*st.maxOrder),sell?p.holdings[target.code]:Math.floor(Math.max(0,p.cash-reserve)/target.price));
+    return {target,action:sell?"sell":"buy",qty};
   }
   function turn(state,securities,rng=Math.random) {
     state.turn++;
     const name = names[Math.floor(rng()*names.length)];
-    const target = securities[Math.floor(rng()*securities.length)];
     const p = state.profiles[name];
-    const action = (p.holdings[target.code] || 0) > 0 && (p.cash < target.price || rng() < .5) ? "sell" : "buy";
-    const price = target.price;
-    const qty = trade(p,target,action,Math.floor(rng()*20)+1);
+    const order=chooseOrder(name,p,securities,rng);
+    const {target,action}=order;
+    const price=target.price;
+    const qty=trade(p,target,action,order.qty);
     for(const s of securities) {
       const drift = (rng()*2-1)*s.volatility;
       const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
@@ -84,6 +148,6 @@ const FMXEconomy = (() => {
     }
     return {name,target:target.code,action,qty,price,dispatch};
   }
-  return {names,openingCash,dispatches,restore,read,write,equity,trade,applyDispatch,turn};
+  return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn};
 })();
 if (typeof module !== "undefined") module.exports = FMXEconomy;

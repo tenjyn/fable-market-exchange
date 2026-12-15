@@ -4,15 +4,15 @@ document.addEventListener("DOMContentLoaded",()=>{
   function draw(){
     body.replaceChildren();
     const q=filter.value.trim().toLowerCase();
-    const matches=loadMarketSecurities().filter(s=>[s.code,s.name,s.sector,s.desc].join(" ").toLowerCase().includes(q));
+    const matches=loadMarketSecurities().filter(s=>[s.code,s.name,s.sector,s.region,s.desc].join(" ").toLowerCase().includes(q));
     for(const s of matches){
       const tr=document.createElement("tr");
       const change=(s.price/s.basePrice-1)*100;
-      const fields=[s.code,s.name,"₥"+s.price.toFixed(2),s.sector,(change>=0?"+":"")+change.toFixed(2)+"%",(s.volatility*100).toFixed(1)+"%",s.desc];
+      const fields=[s.code,s.name,"₥"+s.price.toFixed(2),s.sector,s.region,(change>=0?"+":"")+change.toFixed(2)+"%",(s.volatility*100).toFixed(1)+"%",s.desc];
       for(const f of fields){const td=document.createElement("td");td.textContent=f;tr.appendChild(td);}
       body.appendChild(tr);
     }
-    if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=7;td.textContent="No matching securities.";tr.appendChild(td);body.appendChild(tr);}
+    if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="No matching securities.";tr.appendChild(td);body.appendChild(tr);}
   }
   filter.addEventListener("input",draw);draw();
   window.addEventListener("storage",e=>{if(e.key==="securitiesData")draw();});

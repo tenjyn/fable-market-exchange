@@ -20,10 +20,11 @@
     </nav>
   </header>
   <main>
-    <p class="demo-notice">FMX v0.3 • Fictional market simulation • No real money • One active trading tab recommended</p>
+    <p class="demo-notice">FMX v0.4 • Fictional market simulation • No real money • One active trading tab recommended</p>
+    <section><h2>Regional market indices</h2><p class="muted">Equal-weight price relatives; opening reference = 100.</p><div id="regionalIndices"></div></section>
     <section id="indexSection">
       <h2>All Securities</h2>
-      <label for="indexFilter">Search securities</label><input id="indexFilter" type="search" placeholder="Name, code, sector">
+      <label for="indexFilter">Search securities</label><input id="indexFilter" type="search" placeholder="Name, code, sector, region">
       <table>
         <thead>
           <tr>
@@ -31,6 +32,7 @@
             <th>Name</th>
             <th>Price</th>
             <th>Sector</th>
+            <th>Region</th>
             <th>Change from opening</th>
             <th>Volatility</th>
             <th>Description</th>
@@ -44,6 +46,7 @@
   <script src="securities.js"></script>
   <script src="news-ticker.js"></script>
   <script src="exchange-index.js"></script>
+  <script src="regional-indices.js"></script>
 </body>
 </html>
 

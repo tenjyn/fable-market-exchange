@@ -1,4 +1,4 @@
-# Fable Market Exchange (FMX) — Demo v0.3
+# Fable Market Exchange (FMX) — Demo v0.4
 
 A fictional, browser-based trading simulation set in the world of Fable. All assets and marks are imaginary; there are no real transactions.
 
@@ -31,7 +31,7 @@ npm ci
 npm test
 ```
 
-The demo models 17 existing securities, 10 institutions, ordinary volatility and rare shocks, simple market orders and unrealized profit/loss. Prices advance manually by default, or every 15 seconds after enabling auto market on a visible exchange page. Every sixth turn produces a fictional regional economic dispatch. This is not a shared exchange; no server, real assets, multiplayer, or live financial feeds. NPCs start with ₥20,000, trade within cash/inventory constraints and retain their ledgers across navigation. The securities register is searchable. Regional dispatches and institution capital are prototype assumptions, not new canon. Security names are inherited from the existing repository and are not a declaration of new Fable canon.
+The demo models 50 securities, 10 institutions, ordinary volatility and rare shocks, simple market orders and unrealized profit/loss. Prices advance manually by default, or every 15 seconds after enabling auto market on a visible exchange page. Every sixth turn produces a fictional regional economic dispatch. This is not a shared exchange; no server, real assets, multiplayer, or live financial feeds. NPCs start with ₥20,000, trade within cash/inventory constraints and retain their ledgers across navigation. The securities register is searchable. Regional dispatches and institution capital are prototype assumptions, not new canon. Security names are inherited from the existing repository and are not a declaration of new Fable canon.
 
 ## Game Master mode
 
@@ -39,4 +39,7 @@ Open Game Master from the navigation. Select one or more securities (or select a
 
 Public events enter the news archive on activation, delayed ones after the specified number of turns, and hidden ones never announce. The intervention ledger saves per-turn prices before and after each effect. Cancel scheduled/active events to stop future effects, not undo past prices. Events are local fictional scenarios, not new canon.
 
-**Security boundary:** This static demo has no authentication, shared server or private data. Any browser user can open admin.html or inspect localStorage; hidden means not announced in player news only. Use one active trading tab. No region taxonomy, emergency halt or secure roles yet. A future shared market requires server-side authorization and atomic event processing.
+**Security boundary:** This static demo has no authentication, shared server or private data. Any browser user can open admin.html or inspect localStorage; hidden means not announced in player news only. Use one active trading tab. No emergency halt or secure roles yet. A future shared market requires server-side authorization and atomic event processing.
+
+## Expanded economy
+50 listings preserve the 17 original tickers and add 33 provisional instruments across ten regional markets and seven sectors. The regional indices and FMX Composite are equal-weight means of current price divided by catalog opening price times 100; they are not market-cap weighted and are not historical backtests. 46 automated dispatches run on the existing six-turn cadence. The ten institutional strategies use sector/region preferences, cash reserves, different order sizes and momentum/value/defensive biases. These are simulation design assumptions, not established canon. The Game Master can select a region as well as a sector or individual securities. Existing browser saves retain original holdings, quotes, and event targets; new securities begin at catalog prices.

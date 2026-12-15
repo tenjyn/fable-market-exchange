@@ -10,7 +10,7 @@
 <form id="gmForm" class="gm-form">
 <label for="gmTitle">Event title</label><input id="gmTitle" required maxlength="120" placeholder="The Sandust caravan crisis">
 <label for="gmDescription">Narrative dispatch</label><textarea id="gmDescription" required maxlength="1500" rows="4" placeholder="Describe the fictional event and its consequences."></textarea>
-<fieldset><legend>Target securities</legend><div class="gm-target-actions"><button type="button" id="gmAll">Select all</button><button type="button" id="gmNone">Clear</button><label for="gmSector">Select sector</label><select id="gmSector"><option value="">Choose sector</option><option>Grain</option><option>Infrastructure</option><option>Magical</option></select></div><div id="gmTargets" class="gm-targets"></div></fieldset>
+<fieldset><legend>Target securities</legend><div class="gm-target-actions"><button type="button" id="gmAll">Select all</button><button type="button" id="gmNone">Clear</button><label for="gmSector">Select sector</label><select id="gmSector"><option value="">Choose sector</option></select><label for="gmRegion">Select region</label><select id="gmRegion"><option value="">Choose region</option></select></div><div id="gmTargets" class="gm-targets"></div></fieldset>
 <div class="gm-fields">
 <div><label for="gmDirection">Direction</label><select id="gmDirection"><option value="up">Bullish</option><option value="down">Bearish</option><option value="volatile">Volatile</option></select></div>
 <div><label for="gmMagnitude">Impact (%)</label><input id="gmMagnitude" type="number" min="1" max="90" step="0.1" value="15" required></div>

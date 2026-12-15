@@ -7,8 +7,10 @@ document.addEventListener("DOMContentLoaded",()=>{
   function element(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;}
   function report(message){status.textContent=message;}
   function clock(){const turn=getTurn();$("gmTurn").textContent="Current market turn "+turn;$("gmStart").min=turn+1;$("gmStart").max=turn+365;return turn;}
+  for(const sector of [...new Set(securities.map(s=>s.sector))].sort()){const option=element("option",sector);option.value=sector;$("gmSector").append(option);}
+  for(const region of [...new Set(securities.map(s=>s.region))].sort()){const option=element("option",region);option.value=region;$("gmRegion").append(option);}
   for(const s of securities){
-    const label=element("label"),check=element("input");check.type="checkbox";check.value=s.code;check.dataset.sector=s.sector;
+    const label=element("label"),check=element("input");check.type="checkbox";check.value=s.code;check.dataset.sector=s.sector;check.dataset.region=s.region;
     label.append(check,document.createTextNode(" "+s.code+" · "+s.name));$("gmTargets").append(label);
   }
   const checks=()=>[...$("gmTargets").querySelectorAll("input")];
@@ -46,6 +48,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   $("gmAll").onclick=()=>{checks().forEach(c=>c.checked=true);preview.replaceChildren();};
   $("gmNone").onclick=()=>{checks().forEach(c=>c.checked=false);preview.replaceChildren();};
   $("gmSector").onchange=()=>{const sector=$("gmSector").value;if(sector)checks().forEach(c=>c.checked=c.dataset.sector===sector);preview.replaceChildren();};
+  $("gmRegion").onchange=()=>{const region=$("gmRegion").value;if(region)checks().forEach(c=>c.checked=c.dataset.region===region);preview.replaceChildren();};
   form.addEventListener("input",hint);
   form.addEventListener("change",hint);
   $("gmPreview").onclick=()=>{
