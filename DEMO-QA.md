@@ -16,3 +16,15 @@ Run `npm test` and then `python -m http.server 8000`. Use a clean browser profil
 | Mobile viewport / keyboard | No page-wide overflow; visible focus, accessible actions |
 
 Release gate: passing Node tests and actual desktop/mobile browser checks. This checklist is not a claim that those checks have been executed. Existing scheduled NPC snapshot workflow references a missing generator and is not required for this local demo.
+
+## Automated browser verification
+
+From the repo root, run:
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node qa/browser-smoke.cjs
+```
+
+The smoke test starts its own local server and checks desktop and mobile browsing in Chromium, buy/sell operations, invalid orders, six turns with a dispatch, all market views, persistent NPC ledgers, and zero cash after reload. The GitHub Actions browser workflow runs these checks on the demo branch. The runtime itself remains dependency-free.

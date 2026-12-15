@@ -22,29 +22,6 @@
 
   <main class="trading-grid">
     <p class="demo-notice">FMX v0.2 • Fictional market simulation • No real money • One active trading tab recommended</p>
-    <section id="news">
-      <h2>News Feed</h2>
-      <div class="news-controls">
-        <label for="newsFilter">Filter:</label>
-        <select id="newsFilter">
-          <option value="all">All</option>
-          <option value="trades">Trades</option>
-          <option value="surges">Surges</option>
-          <option value="crashes">Crashes</option>
-          <option value="dispatches">Economic dispatches</option>
-        </select>
-      </div>
-      <div id="eventArchive"></div>
-      <h3>Top Stories</h3>
-      <div id="topStories"></div>
-    </section>
-
-    <section id="marketSummary">
-      <h2>Market Summary</h2>
-      <div id="topGainers"></div>
-      <div id="topLosers"></div>
-    </section>
-
     <section id="exchange">
       <div class="panel-heading"><h2>Trading floor</h2><span id="marketTurn">Market turn 0</span></div>
       <label for="productDropdown">Select Security:</label>
@@ -72,9 +49,32 @@
       <ul id="recentTrades"></ul>
     </section>
 
+    <section id="marketSummary">
+      <h2>Market Summary</h2>
+      <div id="topGainers"></div>
+      <div id="topLosers"></div>
+    </section>
+
     <section id="details">
       <h2>Security Details</h2>
       <div id="detailsPanel">Select a security above.</div>
+    </section>
+
+    <section id="news">
+      <h2>News Feed</h2>
+      <div class="news-controls">
+        <label for="newsFilter">Filter:</label>
+        <select id="newsFilter">
+          <option value="all">All</option>
+          <option value="trades">Trades</option>
+          <option value="surges">Surges</option>
+          <option value="crashes">Crashes</option>
+          <option value="dispatches">Economic dispatches</option>
+        </select>
+      </div>
+      <div id="eventArchive"></div>
+      <h3>Top Stories</h3>
+      <div id="topStories"></div>
     </section>
 
     <section id="npcProfiles">
