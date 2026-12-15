@@ -223,3 +223,5 @@ canvas { background:#111a15; }
 .atlas-tile{min-height:88px;text-align:left;margin:0;background:#243b2b;color:var(--paper);border:1px solid var(--line)}.atlas-tile[aria-pressed=true]{border:2px solid var(--gold);background:#344b38}.atlas-tile:hover{color:#142019}
 
 #atlasMap{max-width:100%;height:auto}
+
+#atlasMapFrame{position:relative;max-width:850px;margin:1rem auto;aspect-ratio:1}#atlasMapFrame[hidden]{display:none}#atlasMapFrame img{width:100%;height:100%;object-fit:contain;display:block}#atlasHotspots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.atlas-pin{pointer-events:auto;cursor:pointer;outline:none}.atlas-pin circle{fill:#142019;stroke:#e9c76c;stroke-width:4;opacity:.88}.atlas-pin.selected circle,.atlas-pin:focus circle,.atlas-pin:hover circle{fill:#d9bd7e;stroke:#142019;stroke-width:6}#atlasMapChoice button{margin-right:.5rem}

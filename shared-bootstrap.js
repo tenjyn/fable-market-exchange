@@ -1,0 +1,2 @@
+// Server-rendered inert data; never executes account text as code.
+(()=>{const el=document.getElementById("fmx-shared-data");if(!el)throw Error("Missing shared market snapshot.");window.FMXShared=JSON.parse(el.textContent);el.remove();})();

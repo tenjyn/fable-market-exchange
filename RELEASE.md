@@ -1,0 +1,11 @@
+# FMX static release recovery
+
+The previous Pages build and artifact upload passed but deploy failed before steps were available (run 49677171160). Logs could not be retrieved. The deployment branch/environment policy is unconfirmed; do not bypass an environment protection rule.
+
+1. Repository Settings > Pages: choose GitHub Actions as source.
+2. Settings > Environments > github-pages: confirm approved deployment branches. Either explicitly authorize fmx/demo-v0.1 (retaining required approvals) or review and merge PR #35 into main, then run an approved default-branch workflow. Do not disable protections globally.
+3. Retry the failed deploy job or dispatch the FMX public single-player demo workflow from the approved branch. The workflow tests and packages an explicit static allowlist; account server files are excluded.
+4. Verify actual public URL, release.txt SHA, trading, saves and Atlas in a clean browser.
+
+## Canonical map
+Source: exact Arman Map.webp recovered from creator's file library, 1254x1254, 375562 bytes. SHA-256: 8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579. Place original unchanged at assets/arman-map.webp. If not bundled, upload it locally via Atlas. The label anchors were measured against the original; they are not surveyed territory borders. Quellen group opens separate Quella and Quellia markets; Evergolds and Silvershaes both link to their shared index. Do not substitute generated maps.
