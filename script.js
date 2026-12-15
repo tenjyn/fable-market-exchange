@@ -11,6 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } = loadPortfolioData();
     let marks = loadedMarks;
     let incomeTurn=loadPortfolioData().lastIncomeTurn||0;
+    const bank=FMXCommerce.bank(loadPortfolioData().bank);
     const control=()=>FMXRules.read(localStorage);
     const portfolio = loadedPortfolio;
     const tradeHistory = loadedHistory;
@@ -241,7 +242,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function savePortfolio() {
-      savePortfolioData({ marks, portfolio, tradeHistory,lastIncomeTurn:incomeTurn });
+      savePortfolioData({ marks, portfolio, tradeHistory,lastIncomeTurn:incomeTurn,bank });
     }
 
     function logEvent(message) {
@@ -336,8 +337,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const intervention=FMXGameMaster.apply(gm,securities,economy.turn);
       const account={cash:marks,holdings:portfolio,lastIncomeTurn:incomeTurn};
       for(const r of FMXRules.settle(account,securities,economy.turn))tradeHistory.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));
+      const charge=FMXCommerce.interest({bank},economy.turn);if(charge)tradeHistory.push('[Turn '+economy.turn+'] Loan interest '+formatMarks(charge));
       marks=account.cash;incomeTurn=account.lastIncomeTurn;savePortfolio();renderRecentTrades();
-      for(const p of Object.values(npcProfiles))for(const r of FMXRules.settle(p,securities,economy.turn)){p.history.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));p.history=p.history.slice(-50);}
+      for(const p of Object.values(npcProfiles).filter(p=>p.status!=='inactive'))for(const r of FMXRules.settle(p,securities,economy.turn)){p.history.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));p.history=p.history.slice(-50);}
       FMXRules.roll(securities,economy.turn);
       // Replace this turn's closing quote, rather than adding a fictitious extra turn.
       for(const s of securities) s.history[s.history.length-1]=s.price;

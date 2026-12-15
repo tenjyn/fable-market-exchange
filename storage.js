@@ -17,6 +17,7 @@ function loadPortfolioData() {
       marks: Number.isFinite(saved.marks) && saved.marks >= 0 ? saved.marks : 1000,
       portfolio,
       tradeHistory: saved.tradeHistory || [],
+      ...(saved.bank&&typeof saved.bank==='object'?{bank:saved.bank}:{}),
       ...(Number.isSafeInteger(saved.lastIncomeTurn)?{lastIncomeTurn:saved.lastIncomeTurn}:{})
     };
     return cachedData;

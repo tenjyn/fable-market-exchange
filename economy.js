@@ -57,11 +57,13 @@ const FMXEconomy = (() => {
     {"title":"Leviathan exploration enthusiasm","detail":"Speculative investment spreads across the Waste.","region":"Leviathan Waste","factor":1.09}
   ];
   const rules=typeof module!=='undefined'?require('./market-rules.js'):(typeof FMXRules!=='undefined'?FMXRules:null);
+  const commerce=typeof module!=='undefined'?require('./commerce.js'):(typeof FMXCommerce!=='undefined'?FMXCommerce:null);
   const money = n => Math.round(n * 100) / 100;
   const validCash = n => Number.isFinite(n) && n >= 0;
   const fresh = () => ({cash:openingCash, holdings:{}, history:[]});
   function restore(raw, securities) {
     const state = {turn:0, profiles:{}};
+    if(commerce)state.commerce=commerce.restore(securities,raw?.commerce);
     state.turn = Number.isSafeInteger(raw?.turn) && raw.turn >= 0 && raw.turn < Number.MAX_SAFE_INTEGER - 1 ? raw.turn : 0;
     for (const name of names) {
       const old = raw?.profiles?.[name];
@@ -73,6 +75,7 @@ const FMXEconomy = (() => {
       }
       if (Array.isArray(old?.history)) p.history = old.history.filter(e => typeof e === "string").slice(-50);
       if(Number.isSafeInteger(old?.lastIncomeTurn))p.lastIncomeTurn=old.lastIncomeTurn;
+      if(old?.status==='inactive')p.status='inactive';
       state.profiles[name] = p;
     }
     return state;
@@ -128,9 +131,11 @@ const FMXEconomy = (() => {
   }
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]}) {
     state.turn++;
-    const name = names[Math.floor(rng()*names.length)];
+    if(commerce&&state.commerce)commerce.step(state.commerce,securities,rng);
+    const active=names.filter(n=>state.profiles[n].status!=='inactive');
+    const name = active.length?active[Math.floor(rng()*active.length)]:names[0];
     const p = state.profiles[name];
-    const tradable=securities.filter(s=>!controls.halted&&!controls.suspended.includes(s.code));
+    const tradable=securities.filter(s=>active.length&&!controls.halted&&!controls.suspended.includes(s.code));
     const order=tradable.length?chooseOrder(name,p,tradable,rng):{target:securities[0],action:'buy',qty:0};
     const {target,action}=order;
     const price=target.price;
