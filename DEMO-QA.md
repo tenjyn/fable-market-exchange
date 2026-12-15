@@ -36,3 +36,6 @@ Confirm 50 securities, 11 index rows (composite plus ten regions), ten strategy 
 
 ## v0.5 identity and publications
 Verify logo and favicon assets, 60 Registry entries, institution filter, direct security and institution dossiers, trade deep link, Gazette lead and section filter, exclusion of hidden GM news and personal orders from the editorial feed, mobile layouts. The existing local activity archive is retained.
+
+## v0.6 checks
+Verify Atlas region navigation, supply/demand pressure, periodic income, maturity redemption, emergency controls and server authorization/portfolio isolation. Account pilot requires separate server and security review before hosting.
