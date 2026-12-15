@@ -334,6 +334,7 @@ document.addEventListener("DOMContentLoaded", () => {
       try { gm=FMXGameMaster.read(localStorage); } catch(err) { document.getElementById('tradeStatus').textContent=err.message; return; }
       const c=control();if(c.paused){document.getElementById('tradeStatus').textContent='Market clock paused by Game Master.';return;}
       const result = FMXEconomy.turn(economy,securities,Math.random,c);
+      FMXCommerce.bankTick(economy.commerce.campaign,economy.turn);
       const intervention=FMXGameMaster.apply(gm,securities,economy.turn);
       const account={cash:marks,holdings:portfolio,lastIncomeTurn:incomeTurn};
       for(const r of FMXRules.settle(account,securities,economy.turn))tradeHistory.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));

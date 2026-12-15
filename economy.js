@@ -58,6 +58,9 @@ const FMXEconomy = (() => {
   ];
   const rules=typeof module!=='undefined'?require('./market-rules.js'):(typeof FMXRules!=='undefined'?FMXRules:null);
   const commerce=typeof module!=='undefined'?require('./commerce.js'):(typeof FMXCommerce!=='undefined'?FMXCommerce:null);
+  const regionalDesks=["Commonwealth","Grand Duchy of Harm’s Way","Thirty Thousand Baronies","Sandust Republic","Quella","Quellia","Evergolds and Silvershaes","Frog Kingdoms","Seldenia"];
+  const patterns=[["warehouse receipts rise","Regional buyers replenish inventories.",1.04],["credit outlook deteriorates","Merchants reduce exposure as credit tightens.",.94],["unexpected commercial orders","New orders strengthen regional demand.",1.08],["insurance premiums rise","Higher operating costs weaken valuations.",.96],["merchant confidence returns","Improved sentiment attracts investment.",1.06],["distribution delays reported","Delivery uncertainty weakens commercial confidence.",.92]];
+  for(const region of regionalDesks)for(const [title,detail,factor] of patterns)dispatches.push({title:region+" — "+title,detail,region,factor});
   const money = n => Math.round(n * 100) / 100;
   const validCash = n => Number.isFinite(n) && n >= 0;
   const fresh = () => ({cash:openingCash, holdings:{}, history:[]});
@@ -132,6 +135,7 @@ const FMXEconomy = (() => {
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]}) {
     state.turn++;
     if(commerce&&state.commerce)commerce.step(state.commerce,securities,rng);
+    const cfg=commerce?commerce.setting(state.commerce?.campaign?.mode):{vol:1,interval:6};
     const active=names.filter(n=>state.profiles[n].status!=='inactive');
     const name = active.length?active[Math.floor(rng()*active.length)]:names[0];
     const p = state.profiles[name];
@@ -142,12 +146,12 @@ const FMXEconomy = (() => {
     const qty=trade(p,target,action,order.qty);
     if(rules&&qty)rules.pressure(target,qty,action);
     for(const s of securities) {
-      const drift = (rng()*2-1)*s.volatility;
+      const drift = (rng()*2-1)*s.volatility*cfg.vol;
       const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
       s.price = Math.max(1,money(s.price*(1+drift+pressure+(rules?rules.fundamentals(s,rng):0))));
     }
     let dispatch = null;
-    if (state.turn % 6 === 0) {
+    if (state.turn % cfg.interval === 0) {
       const event = dispatches[Math.floor(rng()*dispatches.length)];
       dispatch = {...event, affected:applyDispatch(securities,event)};
     }

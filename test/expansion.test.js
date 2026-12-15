@@ -8,8 +8,8 @@ test("50 unique listings, 10 nonempty regions, seven sectors",()=>{
  const indices=marketIndices(m);assert.equal(indices.length,11);assert.ok(indices.every(i=>i.points===100));
  m[0].price*=2;assert.equal(marketIndices(m)[0].points,102);
 });
-test("all 46 dispatches have valid targets in expanded market",()=>{
- const m=market();assert.equal(e.dispatches.length,46);
+test("all 100 dispatches have valid targets in expanded market",()=>{
+ const m=market();assert.equal(e.dispatches.length,100);
  for(const event of e.dispatches){const clone=market(),affected=e.applyDispatch(clone,event);assert.ok(affected.length,event.title);assert.ok(affected.every(c=>m.some(s=>s.code===c)));assert.ok(clone.every(s=>affected.includes(s.code)||s.price===m.find(x=>x.code===s.code).price));}
 });
 test("ten strategies preserve cash reserves on buys and differ in choices",()=>{
