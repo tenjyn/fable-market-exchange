@@ -63,5 +63,5 @@ function createServer({file,origin,adminPassword,adminName="director",allowInsec
  }catch(e){if(!res.headersSent)send(res,e.status||500,{error:e.status?e.message:"Request failed."});else res.end();if(!e.status)console.error(e.message);}
  });server.requestTimeout=15000;server.headersTimeout=10000;return server;
 }
-if(require.main===module){const origin=process.env.FMX_ORIGIN||"http://127.0.0.1:8080",local=process.env.FMX_LOCAL_HTTP==="1";const server=createServer({file:process.env.FMX_STATE_FILE||path.join(__dirname,"private","state.json"),origin,adminPassword:process.env.FMX_ADMIN_PASSWORD,adminName:process.env.FMX_ADMIN_NAME||"director",allowInsecureLocal:local});server.listen(Number(process.env.PORT||8080),"127.0.0.1",()=>console.log("FMX account pilot listening on loopback; configured origin "+origin));}
+if(require.main===module){const origin=process.env.FMX_ORIGIN||"http://127.0.0.1:8080",local=process.env.FMX_LOCAL_HTTP==="1";const server=createServer({file:process.env.FMX_STATE_FILE||path.join(require("node:os").homedir(),".fmx","state.json"),origin,adminPassword:process.env.FMX_ADMIN_PASSWORD,adminName:process.env.FMX_ADMIN_NAME||"director",allowInsecureLocal:local});server.listen(Number(process.env.PORT||8080),"127.0.0.1",()=>console.log("FMX account pilot listening on loopback; configured origin "+origin));}
 module.exports={createServer};
