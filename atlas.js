@@ -1,0 +1,6 @@
+document.addEventListener("DOMContentLoaded",()=>{const market=loadMarketSecurities(),indices=marketIndices(market).slice(1),grid=document.getElementById("atlasRegions"),detail=document.getElementById("atlasDetail"),node=(tag,t)=>{const e=document.createElement(tag);e.textContent=t;return e;};
+ function choose(region){const items=market.filter(s=>s.region===region),i=indices.find(x=>x.name===region);detail.replaceChildren(node("h2",region),node("p","Index "+i.points.toFixed(2)+" · "+items.length+" listings"),node("p","Mean supply "+(items.reduce((a,s)=>a+s.supply,0)/items.length).toFixed(1)+" · Mean demand "+(items.reduce((a,s)=>a+s.demand,0)/items.length).toFixed(1)));
+ for(const s of items){const p=node("p",s.code+" · "+s.sector+" · ₥"+s.price.toFixed(2)+" · S "+s.supply.toFixed(1)+" / D "+s.demand.toFixed(1)+" — "),a=node("a",s.name);a.href="registry.html?security="+encodeURIComponent(s.code);p.append(a);detail.append(p);}
+ for(const b of grid.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.region===region));}
+ for(const i of indices){const b=node("button",i.name+" · "+i.points.toFixed(2));b.dataset.region=i.name;b.className="atlas-tile";b.onclick=()=>choose(i.name);grid.append(b);}choose(indices[0].name);
+});

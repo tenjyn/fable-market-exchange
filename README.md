@@ -1,4 +1,4 @@
-# Fable Market Exchange (FMX) — Demo v0.5
+# Fable Market Exchange (FMX) — Demo v0.6
 
 A fictional, browser-based trading simulation set in the world of Fable. All assets and marks are imaginary; there are no real transactions.
 
@@ -46,3 +46,6 @@ Public events enter the news archive on activation, delayed ones after the speci
 
 ## Publications and identity
 The Merchant’s Registry (registry.html) provides searchable dossiers for every instrument and institution, with regional and sector filters, live local quotes, institutional holdings and direct trade links. The Fable Financial Gazette (archive.html) publishes simulated public dispatches, special bulletins and institutional trades, and a current market pulse. It uses only the public news archive, not the Game Master ledger; player orders remain in the separate local activity archive. The Gazette is generated from recorded events, not an AI-written news feed or a live external publication. The archive retains the existing 100-entry limit. See BRAND.md for the original vector marks and visual system.
+
+## v0.6 economy
+Atlas is a regional schematic (not a canonical map). Supply and demand are normalized 100-base indicators and affect drift; trades affect demand. Selected shares pay 0.8% of opening quote and selected bonds 1.2% every 12 turns. Bonds redeem at opening quote every 120 turns and a new series is automatically listed at par. These are fictional turn-based rates, not annualized yields. Emergency controls pause turns or suspend orders; prices and payments continue during a trading halt. Browser saves remain local and non-atomic across keys.

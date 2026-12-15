@@ -219,3 +219,5 @@ canvas { background:#111a15; }
 .gazette-article h3{font-size:1.3rem;margin:.35rem 0}
 #gazetteHeadline h3{font-size:clamp(1.5rem,3vw,2rem)}
 #archiveList{overflow-wrap:anywhere}
+
+.atlas-tile{min-height:88px;text-align:left;margin:0;background:#243b2b;color:var(--paper);border:1px solid var(--line)}.atlas-tile[aria-pressed=true]{border:2px solid var(--gold);background:#344b38}.atlas-tile:hover{color:#142019}

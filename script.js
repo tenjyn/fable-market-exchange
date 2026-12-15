@@ -10,6 +10,8 @@ document.addEventListener("DOMContentLoaded", () => {
       tradeHistory: loadedHistory
     } = loadPortfolioData();
     let marks = loadedMarks;
+    let incomeTurn=loadPortfolioData().lastIncomeTurn||0;
+    const control=()=>FMXRules.read(localStorage);
     const portfolio = loadedPortfolio;
     const tradeHistory = loadedHistory;
     const newsArchive = loadSavedArray("newsArchive").filter(e => typeof e === "string").slice(-100);
@@ -175,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <h3>${security.name} (${security.code})</h3>
         <p>${security.desc}</p>
         <p>Price: ${formatMarks(security.price)}</p>
-        <p><a href="registry.html?security=${encodeURIComponent(security.code)}">View Merchant’s Registry dossier</a></p><p>Region: ${security.region}</p><p>Sector: ${security.sector} · Volatility: ${(security.volatility*100).toFixed(1)}%</p>
+        <p><a href="registry.html?security=${encodeURIComponent(security.code)}">View Merchant’s Registry dossier</a></p><p>Region: ${security.region}</p><p>Supply: ${security.supply.toFixed(1)} · Demand: ${security.demand.toFixed(1)} (100 = baseline)</p><p>${FMXRules.terms(security).kind} · ${(FMXRules.terms(security).rate*100).toFixed(1)}% of opening quote per 12 turns${FMXRules.terms(security).term?' · Next maturity turn '+(Math.floor(economy.turn/120)+1)*120:''}</p><p>Sector: ${security.sector} · Volatility: ${(security.volatility*100).toFixed(1)}%</p>
       `;
     }
 
@@ -184,6 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const qty = Number(tradeQtyInput.value);
       const status = document.getElementById("tradeStatus");
       if (!Number.isSafeInteger(qty) || qty <= 0) { status.textContent = "Enter a positive whole quantity."; return; }
+      if(FMXRules.blocked(control(),selected.code)){status.textContent='Trading suspended.';return;}
       const total = Math.round(qty * selected.price * 100) / 100;
       if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
       const key = selected.code;
@@ -207,6 +210,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       status.textContent = type === "buy" ? "Insufficient marks." : "Insufficient units."; return;
     }
+    FMXRules.pressure(selected,qty,type);storeSecurities();
     status.textContent = `${type === "buy" ? "Bought" : "Sold"} ${qty} ${key} for ${formatMarks(total)}.`;
     updatePortfolio();
     renderRecentTrades();
@@ -237,7 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function savePortfolio() {
-      savePortfolioData({ marks, portfolio, tradeHistory });
+      savePortfolioData({ marks, portfolio, tradeHistory,lastIncomeTurn:incomeTurn });
     }
 
     function logEvent(message) {
@@ -318,16 +322,23 @@ document.addEventListener("DOMContentLoaded", () => {
       const total = valid ? Math.round(qty*selected.price*100)/100 : 0;
       const cost = document.getElementById("orderEstimate");
       cost.textContent = valid ? "Order value: "+formatMarks(total)+" · Owned: "+owned : "Enter a positive whole quantity.";
-      document.getElementById("buyButton").disabled = !valid || !Number.isFinite(total) || total > marks;
-      document.getElementById("sellButton").disabled = !valid || qty > owned;
+      document.getElementById("buyButton").disabled = FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks;
+      document.getElementById("sellButton").disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned;
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
+      document.getElementById("emergencyStatus").textContent=control().paused?"Market clock paused":FMXRules.blocked(control(),selected.code)?"Trading suspended":"Trading open";
     }
     function simulateNPC() {
       // Read the director ledger on every turn, so newly scheduled events are picked up.
       let gm;
       try { gm=FMXGameMaster.read(localStorage); } catch(err) { document.getElementById('tradeStatus').textContent=err.message; return; }
-      const result = FMXEconomy.turn(economy,securities);
+      const c=control();if(c.paused){document.getElementById('tradeStatus').textContent='Market clock paused by Game Master.';return;}
+      const result = FMXEconomy.turn(economy,securities,Math.random,c);
       const intervention=FMXGameMaster.apply(gm,securities,economy.turn);
+      const account={cash:marks,holdings:portfolio,lastIncomeTurn:incomeTurn};
+      for(const r of FMXRules.settle(account,securities,economy.turn))tradeHistory.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));
+      marks=account.cash;incomeTurn=account.lastIncomeTurn;savePortfolio();renderRecentTrades();
+      for(const p of Object.values(npcProfiles))for(const r of FMXRules.settle(p,securities,economy.turn)){p.history.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));p.history=p.history.slice(-50);}
+      FMXRules.roll(securities,economy.turn);
       // Replace this turn's closing quote, rather than adding a fictitious extra turn.
       for(const s of securities) s.history[s.history.length-1]=s.price;
       const {name,target,action,qty,price,dispatch} = result;

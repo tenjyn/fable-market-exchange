@@ -60,7 +60,7 @@ function loadMarketSecurities() {
     const history = Array.isArray(saved?.history)
       ? saved.history.filter(p => Number.isFinite(p) && p >= 0.01).slice(-89) : [];
     if (!history.length || history[history.length - 1] !== price) history.push(price);
-    return { ...sec, basePrice: sec.price, price, history };
+    const item={ ...sec, basePrice: sec.price, price, history }; return typeof FMXRules==='undefined'?item:FMXRules.restore(item,saved);
   });
 }
 

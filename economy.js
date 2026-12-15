@@ -56,6 +56,7 @@ const FMXEconomy = (() => {
     {"title":"Commonwealth market closures","detail":"Regional demand and receipts weaken.","region":"Commonwealth","factor":0.95},
     {"title":"Leviathan exploration enthusiasm","detail":"Speculative investment spreads across the Waste.","region":"Leviathan Waste","factor":1.09}
   ];
+  const rules=typeof module!=='undefined'?require('./market-rules.js'):(typeof FMXRules!=='undefined'?FMXRules:null);
   const money = n => Math.round(n * 100) / 100;
   const validCash = n => Number.isFinite(n) && n >= 0;
   const fresh = () => ({cash:openingCash, holdings:{}, history:[]});
@@ -71,6 +72,7 @@ const FMXEconomy = (() => {
         if (Number.isSafeInteger(units) && units > 0) p.holdings[s.code] = units;
       }
       if (Array.isArray(old?.history)) p.history = old.history.filter(e => typeof e === "string").slice(-50);
+      if(Number.isSafeInteger(old?.lastIncomeTurn))p.lastIncomeTurn=old.lastIncomeTurn;
       state.profiles[name] = p;
     }
     return state;
@@ -124,18 +126,20 @@ const FMXEconomy = (() => {
     const qty=Math.min(1+Math.floor(rng()*st.maxOrder),sell?p.holdings[target.code]:Math.floor(Math.max(0,p.cash-reserve)/target.price));
     return {target,action:sell?"sell":"buy",qty};
   }
-  function turn(state,securities,rng=Math.random) {
+  function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]}) {
     state.turn++;
     const name = names[Math.floor(rng()*names.length)];
     const p = state.profiles[name];
-    const order=chooseOrder(name,p,securities,rng);
+    const tradable=securities.filter(s=>!controls.halted&&!controls.suspended.includes(s.code));
+    const order=tradable.length?chooseOrder(name,p,tradable,rng):{target:securities[0],action:'buy',qty:0};
     const {target,action}=order;
     const price=target.price;
     const qty=trade(p,target,action,order.qty);
+    if(rules&&qty)rules.pressure(target,qty,action);
     for(const s of securities) {
       const drift = (rng()*2-1)*s.volatility;
       const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
-      s.price = Math.max(1,money(s.price*(1+drift+pressure)));
+      s.price = Math.max(1,money(s.price*(1+drift+pressure+(rules?rules.fundamentals(s,rng):0))));
     }
     let dispatch = null;
     if (state.turn % 6 === 0) {
