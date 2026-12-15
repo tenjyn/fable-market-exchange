@@ -1,4 +1,4 @@
-# Fable Market Exchange (FMX) — Demo v0.2
+# Fable Market Exchange (FMX) — Demo v0.3
 
 A fictional, browser-based trading simulation set in the world of Fable. All assets and marks are imaginary; there are no real transactions.
 
@@ -32,3 +32,11 @@ npm test
 ```
 
 The demo models 17 existing securities, 10 institutions, ordinary volatility and rare shocks, simple market orders and unrealized profit/loss. Prices advance manually by default, or every 15 seconds after enabling auto market on a visible exchange page. Every sixth turn produces a fictional regional economic dispatch. This is not a shared exchange; no server, real assets, multiplayer, or live financial feeds. NPCs start with ₥20,000, trade within cash/inventory constraints and retain their ledgers across navigation. The securities register is searchable. Regional dispatches and institution capital are prototype assumptions, not new canon. Security names are inherited from the existing repository and are not a declaration of new Fable canon.
+
+## Game Master mode
+
+Open Game Master from the navigation. Select one or more securities (or select a sector/all), set direction, percentage, pattern, activation turn and visibility, then preview or schedule. Return to the trading floor and advance the market. The event runs after ordinary market changes and automated dispatches, and is included in closing prices and player valuations. A single shock applies once; gradual changes compound toward the chosen cumulative percentage; sustained changes apply the full percentage every turn. Volatile events use random positive/negative shocks with the described maximum amplitude. Prices are floored at ₥1; normal market movements and rounding mean actual returns differ from previews.
+
+Public events enter the news archive on activation, delayed ones after the specified number of turns, and hidden ones never announce. The intervention ledger saves per-turn prices before and after each effect. Cancel scheduled/active events to stop future effects, not undo past prices. Events are local fictional scenarios, not new canon.
+
+**Security boundary:** This static demo has no authentication, shared server or private data. Any browser user can open admin.html or inspect localStorage; hidden means not announced in player news only. Use one active trading tab. No region taxonomy, emergency halt or secure roles yet. A future shared market requires server-side authorization and atomic event processing.

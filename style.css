@@ -185,3 +185,17 @@ canvas { background:#111a15; }
 #marketTurn { color:var(--muted); font-size:.8rem; }
 .table-wrap { overflow:auto; }
 @media(max-width:760px){.trading-grid{display:flex; flex-direction:column;}#exchange{order:1;}#portfolio{order:2;}#marketSummary{order:3;}#details{order:4;}#news{order:5;}#npcProfiles{order:6;}}
+
+.gm-form { display:grid; gap:.65rem; }
+.gm-form label { margin:0; }
+.gm-form input:not([type=checkbox]),.gm-form select,.gm-form textarea { width:100%; margin:0; }
+.gm-form textarea { background:#101a14; color:var(--paper); border:1px solid #849183; border-radius:.3rem; padding:.6rem; font:inherit; resize:vertical; }
+.gm-form fieldset { min-width:0; border:1px solid var(--line); border-radius:5px; }
+.gm-targets,.gm-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:.6rem; }
+.gm-targets label { display:flex; align-items:flex-start; padding:.45rem; background:#142019; border-radius:4px; }
+.gm-target-actions { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+.gm-target-actions select { width:auto; }
+.gm-fields>div:not([hidden]) { display:flex; flex-direction:column; gap:.35rem; }
+.gm-event { border-top:1px solid var(--line); padding:1rem 0; overflow-wrap:anywhere; }
+.gm-event details { margin:.8rem 0; }
+#gmStatus { color:var(--gold); }

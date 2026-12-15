@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const tradeHistory = loadedHistory;
     const newsArchive = loadSavedArray("newsArchive").filter(e => typeof e === "string").slice(-100);
 
-    const topStories = newsArchive.filter(e => e.includes("💥") || e.includes("📉") || e.includes("[DISPATCH]")).slice(-5);
+    const topStories = newsArchive.filter(e => e.includes("💥") || e.includes("📉") || (e.includes("[DISPATCH]") || e.includes("[GM EVENT]"))).slice(-5);
     const npcTradeLog = loadSavedArray("npcTradeLog").filter(e => typeof e === "string").slice(-100);
 
     const securities = loadMarketSecurities();
@@ -245,7 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const entry = `[${time}] ${message}`;
       newsArchive.push(entry);
       if (newsArchive.length > 100) newsArchive.shift();
-      if (entry.includes("💥") || entry.includes("📉") || entry.includes("[DISPATCH]")) { topStories.push(entry); if (topStories.length > 5) topStories.shift(); }
+      if (entry.includes("💥") || entry.includes("📉") || (entry.includes("[DISPATCH]") || entry.includes("[GM EVENT]"))) { topStories.push(entry); if (topStories.length > 5) topStories.shift(); }
       localStorage.setItem("newsArchive", JSON.stringify(newsArchive.slice(-100)));
       renderTopStories();
       renderNewsArchive();
@@ -256,7 +256,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const filter = filterSelect.value;
       archive.innerHTML = "";
       newsArchive.forEach(entry => {
-        if (filter === "all" || (filter === "trades" && entry.includes("🏦")) || (filter === "surges" && entry.includes("💥")) || (filter === "crashes" && entry.includes("📉")) || (filter === "dispatches" && entry.includes("[DISPATCH]"))) {
+        if (filter === "all" || (filter === "trades" && entry.includes("🏦")) || (filter === "surges" && entry.includes("💥")) || (filter === "crashes" && entry.includes("📉")) || (filter === "dispatches" && (entry.includes("[DISPATCH]") || entry.includes("[GM EVENT]")))) {
           archive.prepend(Object.assign(document.createElement("div"), { textContent: entry }));
         }
       });
@@ -323,7 +323,13 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
     }
     function simulateNPC() {
+      // Read the director ledger on every turn, so newly scheduled events are picked up.
+      let gm;
+      try { gm=FMXGameMaster.read(localStorage); } catch(err) { document.getElementById('tradeStatus').textContent=err.message; return; }
       const result = FMXEconomy.turn(economy,securities);
+      const intervention=FMXGameMaster.apply(gm,securities,economy.turn);
+      // Replace this turn's closing quote, rather than adding a fictitious extra turn.
+      for(const s of securities) s.history[s.history.length-1]=s.price;
       const {name,target,action,qty,price,dispatch} = result;
       if (qty) {
         const msg = `🏦 ${name} ${action==="buy"?"buys":"sells"} ${qty} units of ${target} at ${formatMarks(price)}`;
@@ -344,8 +350,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const direction = dispatch.factor>1 ? "💥" : "📉";
         logEvent(direction+" [DISPATCH] "+dispatch.title+". "+dispatch.detail+" Affected: "+dispatch.affected.join(", ")+".");
       }
+      for(const announcement of intervention.announcements)logEvent(announcement);
       storeSecurities();
       FMXEconomy.write(localStorage,economy);
+      FMXGameMaster.write(localStorage,gm);
       if(selected){updateStats(selected);drawChart(selected);updateDetailsPage(selected);}
       updatePortfolio();
       renderNPCProfile(npcSelect.value);
