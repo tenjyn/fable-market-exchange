@@ -8,20 +8,13 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  let cached = JSON.parse(localStorage.getItem("npcTradeLog")) || [];
+  let cached = loadSavedArray("npcTradeLog");
   render(cached);
 
   window.addEventListener("storage", e => {
     if (e.key === "npcTradeLog") {
-      const updated = JSON.parse(e.newValue || "[]");
-      if (updated.length < cached.length) {
-        render(updated);
-      } else {
-        updated.slice(cached.length).forEach(entry => {
-          npcLog.prepend(Object.assign(document.createElement("li"), { textContent: entry }));
-        });
-      }
-      cached = updated;
+      cached = loadSavedArray("npcTradeLog");
+      render(cached);
     }
   });
 });

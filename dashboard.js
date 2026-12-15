@@ -23,6 +23,13 @@ document.addEventListener('DOMContentLoaded', () => {
     holdingsP.appendChild(holdingsEm);
 
     fragment.append(fundsP, holdingsP);
+    if (typeof loadMarketSecurities === 'function') {
+      const market = loadMarketSecurities();
+      const value = market.reduce((sum, sec) => sum + (portfolio[sec.code]?.units || 0) * sec.price, marks);
+      const equity = document.createElement('p');
+      equity.textContent = `Total account value: ₥${value.toFixed(2)}`;
+      fragment.append(equity);
+    }
 
     summary.textContent = '';
     summary.appendChild(fragment);

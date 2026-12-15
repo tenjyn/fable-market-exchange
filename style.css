@@ -126,3 +126,24 @@ canvas {
   background-color: #111;
   border-radius: 8px;
 }
+
+/* Demo usability: readable ticker, responsive data, keyboard focus. */
+* { box-sizing: border-box; }
+body { line-height: 1.5; }
+nav { line-height: 2.2; }
+main a { color: #7ad9ff; }
+.primary-link { display: inline-block; background: #00ffc8; color: #111; font-weight: 700; padding: .7rem 1rem; border-radius: .4rem; }
+.demo-notice { color: #c6d7d4; border: 1px solid #46524e; padding: .7rem 1rem; margin: 0; border-radius: .4rem; }
+#newsTicker { min-height: 3rem; }
+#newsContent { position: relative; }
+#eventArchive, #npcLog { max-height: 16rem; overflow: auto; }
+section { min-width: 0; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: .65rem; border-bottom: 1px solid #414141; text-align: left; }
+th { color: #7ad9ff; }
+input, select { max-width: 100%; color: #f0f0f0; background: #242424; padding: .45rem; border: 1px solid #858585; border-radius: .3rem; }
+#tradeQty { width: 7rem; }
+:focus-visible { outline: 3px solid #ffca6f; outline-offset: 3px; }
+#tradeStatus { min-height: 1.5em; color: #ffca6f; }
+@media (prefers-reduced-motion: reduce) { #newsContent { animation: none !important; } }
+@media (max-width: 600px) { main { padding: 12px; gap: 15px; } section { padding: 14px; } nav a { margin: 0 4px; } }

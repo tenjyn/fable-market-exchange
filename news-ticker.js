@@ -9,8 +9,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderTicker() {
-    const archive = JSON.parse(localStorage.getItem('newsArchive')) || [];
-    const prices = (JSON.parse(localStorage.getItem('securitiesData')) || []).map(s => {
+    const archive = loadSavedArray('newsArchive').filter(e => typeof e === 'string').slice(-5);
+    const prices = loadMarketSecurities().map(s => {
       const change = s.basePrice ? ((s.price - s.basePrice) / s.basePrice) * 100 : 0;
       return `${s.code} ${formatMarks(s.price)} (${change.toFixed(2)}%)`;
     });

@@ -7,7 +7,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const tradeHistoryEl = document.getElementById("tradeHistory");
   const ctx = document.getElementById("allocationChart").getContext("2d");
 
-  const securities = SECURITIES;
+  const securities = loadMarketSecurities();
   const { portfolio, marks, tradeHistory } = loadPortfolioData();
 
   renderPortfolio();
@@ -15,16 +15,17 @@ document.addEventListener("DOMContentLoaded", () => {
   drawAllocationChart();
 
   function formatMarks(val) {
-    return `₥${Number(val).toLocaleString(undefined, { minimumFractionDigits: 2 })}`;
+    return `₥${Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
   function renderPortfolio() {
-    let totalValue = 0;
+    let totalValue = marks;
     let totalPL = 0;
     holdingsTable.innerHTML = "";
 
     for (const code in portfolio) {
       const sec = securities.find(s => s.code === code);
+      if (!sec) continue;
       const holding = portfolio[code];
       const value = holding.units * sec.price;
       const pl = (sec.price - holding.avgCost) * holding.units;
@@ -44,6 +45,8 @@ document.addEventListener("DOMContentLoaded", () => {
       holdingsTable.appendChild(row);
     }
 
+    document.getElementById('cashValue').textContent = formatMarks(marks);
+    if (!holdingsTable.children.length) holdingsTable.innerHTML = '<tr><td colspan="6">No investments yet. Visit the exchange to buy securities.</td></tr>';
     totalValueEl.textContent = formatMarks(totalValue);
     totalPLEl.textContent = `${totalPL >= 0 ? '+' : ''}${formatMarks(totalPL)}`;
     totalPLEl.style.color = totalPL >= 0 ? "lime" : "crimson";
@@ -51,6 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function renderTradeHistory() {
     tradeHistoryEl.innerHTML = "";
+    if (!tradeHistory.length) tradeHistoryEl.textContent = 'No trades yet.';
     tradeHistory.slice().reverse().forEach(entry => {
       const li = document.createElement("li");
       li.textContent = entry;
@@ -59,13 +63,14 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
     function drawAllocationChart() {
-      const labels = [];
-      const values = [];
-      const backgroundColors = [];
+      const labels = ['Cash'];
+      const values = [marks];
+      const backgroundColors = ['#7ad9ff'];
 
       for (const code in portfolio) {
         const sec = securities.find(s => s.code === code);
-        const holding = portfolio[code];
+        if (!sec) continue;
+      const holding = portfolio[code];
         labels.push(code);
         values.push(holding.units * sec.price);
         backgroundColors.push(randomColor());

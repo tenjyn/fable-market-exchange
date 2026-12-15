@@ -1,48 +1,34 @@
-📘 Fable Markets Exchange
+# Fable Market Exchange (FMX) — Demo v0.1
 
-Fable Markets Exchange is a browser-based fantasy commodities simulation that models trading, NPC behaviors, market volatility, and price shifts within the magical economy of Fable.
-🔧 Features
+A fictional, browser-based trading simulation set in the world of Fable. All assets and marks are imaginary; there are no real transactions.
 
-    📈 Real-time price charts (Chart.js with offline fallback)
+## Run locally
 
-    🧠 Simulated NPC investors (banks, trusts, guilds)
+Download or clone this branch. From the repository directory, run:
 
-    💰 Player trading engine (buy/sell functionality)
+```sh
+python -m http.server 8000
+```
 
-    📜 News ticker with rare magical events (booms & busts)
+Open http://localhost:8000/ in a browser. No install, CDN, account, or API key is required. Use one active exchange tab. Browser localStorage saves cash, positions, quotes, price history, and news for this origin; institutional holdings are session-only. If browser storage is disabled, saving is unavailable.
 
-    📊 Dynamic portfolio tracker
+## Demo walkthrough
 
-    🏷️ Sector-based securities: Grain, Infrastructure, Magical
+1. Start at Dashboard with ₥1,000.
+2. Enter Exchange; Wheat Futures (WHT) is selected by default.
+3. Buy two units, inspect cash and holdings, and sell one unit.
+4. Pause auto market, use Advance market to simulate institutional activity and price movements, and inspect the quote history.
+5. Open Portfolio, Index, Archive and Institutions; confirm their saved figures agree with the exchange.
+6. Return to Exchange and confirm positions, prices, and news survive navigation.
+7. For a clean run, clear this site's localStorage in your browser settings (this deletes demo progress).
 
-    🧾 Security detail panels (with volatility and market history)
+## Validation
 
-🗂 File Structure
+Node.js 18+ is needed only for tests/build:
 
-/project-root
-│
-├── index.html          # Market dashboard
-├── exchange.html       # Main trading interface
-├── exchange-index.html # List of all securities
-├── style.css           # Dark mode layout & UI
-├── script.js           # Core simulation logic
-├── README.md           # You're reading it
+```sh
+npm ci
+npm test
+```
 
-🚀 How to Run
-
-    Clone or download the repo
-
-    Open index.html for the dashboard, exchange.html to trade, or exchange-index.html to view all securities
-
-    Interact with the market (select a security, buy/sell, observe price shifts)
-
-
-🔮 Roadmap
-
-Add persistent state with localStorage
-
-Expand to include options/futures
-
-Multi-player investment guilds
-
-Expand rare events to sector-wide disruptions
+The demo models 17 existing securities, 10 institutions, ordinary volatility and rare shocks, simple market orders and unrealized profit/loss. Prices advance every 15 seconds only on a visible, unpaused exchange page, or manually. This is not a shared exchange; no server, real assets, multiplayer, or live financial feeds. NPCs have session-only inventory and simulated trading cash flow, not a full balance sheet. Security names are inherited from the existing repository and are not a declaration of new Fable canon.

@@ -17,3 +17,16 @@ const SECURITIES = [
   { code: "SPC", name: "Spice Caravans", price: 145, desc: "Exotic spice shipments.", sector: "Grain", volatility: 0.05 },
   { code: "DRG", name: "Dragon Hoard Notes", price: 400, desc: "Treasure-backed notes.", sector: "Magical", volatility: 0.09 }
 ];
+
+/** Restore validated quotes and actual simulated closing history. */
+function loadMarketSecurities() {
+  const previous = loadSavedArray("securitiesData");
+  return SECURITIES.map(sec => {
+    const saved = previous.find(s => s && s.code === sec.code);
+    const price = Number.isFinite(saved?.price) && saved.price >= 0.01 ? saved.price : sec.price;
+    const history = Array.isArray(saved?.history)
+      ? saved.history.filter(p => Number.isFinite(p) && p >= 0.01).slice(-89) : [];
+    if (!history.length || history[history.length - 1] !== price) history.push(price);
+    return { ...sec, basePrice: sec.price, price, history };
+  });
+}

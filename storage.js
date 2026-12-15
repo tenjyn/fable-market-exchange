@@ -14,14 +14,14 @@ function loadPortfolioData() {
       portfolio[code] = typeof entry === "number" ? { units: entry, avgCost: 0 } : entry;
     }
     cachedData = {
-      marks: saved.marks || 1000,
+      marks: Number.isFinite(saved.marks) && saved.marks >= 0 ? saved.marks : 1000,
       portfolio,
       tradeHistory: saved.tradeHistory || []
     };
     return cachedData;
   } catch (e) {
     console.error("Failed to parse portfolio from localStorage", e);
-    localStorage.removeItem("fablePortfolio");
+    try { localStorage.removeItem("fablePortfolio"); } catch {}
     cachedData = { marks: 1000, portfolio: {}, tradeHistory: [] };
     return cachedData;
   }
@@ -34,4 +34,12 @@ function savePortfolioData(data) {
 
 if (typeof module !== "undefined") {
   module.exports = { loadPortfolioData, savePortfolioData };
+}
+
+/** Safe JSON array read for shared market views. */
+function loadSavedArray(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(value) ? value : [];
+  } catch { return []; }
 }

@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fable Exchange</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body>
   <div id="newsTicker"><div id="newsContent">Loading...</div></div>
@@ -16,12 +15,13 @@
         <a href="portfolio.html">Portfolio</a> |
         <a href="exchange.html" class="active">Exchange</a> |
         <a href="exchange-index.html">Index</a> |
-        <a href="archive.html">Archive</a> |
+        <a href="npc.html">Institutions</a> | <a href="archive.html">Archive</a> |
         <a href="https://rpginquisitor.com/the-civic-report/" target="_blank" rel="noopener noreferrer">The Civic Report</a>
       </nav>
     </header>
 
   <main>
+    <p class="demo-notice">FMX v0.1 • Fictional market simulation • No real money • One active trading tab recommended</p>
     <section id="news">
       <h2>News Feed</h2>
       <div class="news-controls">
@@ -55,10 +55,12 @@
       </div>
       <canvas id="priceChart"></canvas>
       <div class="trade-controls">
-        <input type="number" id="tradeQty" placeholder="Qty" />
+        <label for="tradeQty">Units</label><input type="number" id="tradeQty" min="1" step="1" value="1" />
         <button id="buyButton">Buy</button>
         <button id="sellButton">Sell</button>
       </div>
+      <p id="tradeStatus" role="status" aria-live="polite"></p>
+      <button id="advanceMarket">Advance market</button><button id="pauseMarket">Pause auto market</button>
     </section>
 
     <section id="portfolio">
@@ -80,6 +82,7 @@
         <option value="">Select NPC</option>
       </select>
       <div id="npcProfileOutput"></div>
+      <h3>Recent institutional trades</h3><ul id="npcLog"></ul>
     </section>
   </main>
 

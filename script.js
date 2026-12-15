@@ -12,12 +12,12 @@ document.addEventListener("DOMContentLoaded", () => {
     let marks = loadedMarks;
     const portfolio = loadedPortfolio;
     const tradeHistory = loadedHistory;
-    const newsArchive = JSON.parse(localStorage.getItem("newsArchive")) || [];
+    const newsArchive = loadSavedArray("newsArchive").filter(e => typeof e === "string").slice(-100);
     const npcProfiles = {};
-    const topStories = [];
-    const npcTradeLog = JSON.parse(localStorage.getItem("npcTradeLog")) || [];
+    const topStories = newsArchive.filter(e => e.includes("💥") || e.includes("📉")).slice(-5);
+    const npcTradeLog = loadSavedArray("npcTradeLog").filter(e => typeof e === "string").slice(-100);
 
-    const securities = SECURITIES.map(sec => ({ ...sec, basePrice: sec.price }));
+    const securities = loadMarketSecurities();
     function storeSecurities() {
       localStorage.setItem("securitiesData", JSON.stringify(securities));
     }
@@ -58,7 +58,6 @@ document.addEventListener("DOMContentLoaded", () => {
       !marksDisplay ||
       !portfolioList ||
       !recentTrades ||
-      !npcLog ||
       !archive ||
       !detailsPanel ||
       !tradeQtyInput ||
@@ -123,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const chartCanvas = document.getElementById("priceChart");
         if (!chartCanvas || !chartCanvas.getContext) return;
         const ctx = chartCanvas.getContext("2d");
-        const history = generatePriceHistory(security.price, security.volatility);
+        const history = security.history;
 
         // Prefer Chart.js if available; otherwise draw a simple canvas chart.
         if (typeof Chart !== "undefined") {
@@ -131,7 +130,7 @@ document.addEventListener("DOMContentLoaded", () => {
           priceChart = new Chart(ctx, {
             type: "line",
             data: {
-              labels: history.map((_, i) => `Day ${i + 1}`),
+              labels: history.map((_, i) => `Quote ${i + 1}`),
               datasets: [{ label: `${security.code} Price History`, data: history, borderColor: "#7ad9ff", backgroundColor:"rgba(122, 217, 255, 0.1)", fill: true }]
             },
             options: {
@@ -157,7 +156,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const padding = 40;
         const min = Math.min(...data);
         const max = Math.max(...data);
-        const xStep = (width - padding * 2) / (data.length - 1);
+        const xStep = (width - padding * 2) / (Math.max(1, data.length - 1));
         const yScale = (height - padding * 2) / (max - min || 1);
 
         ctx.strokeStyle = "#555";
@@ -176,19 +175,8 @@ document.addEventListener("DOMContentLoaded", () => {
           else ctx.lineTo(x, y);
         });
         ctx.stroke();
+        if (data.length === 1) { ctx.fillStyle = "#7ad9ff"; ctx.fillRect(padding - 2, height - padding - 2, 4, 4); }
       }
-
-
-    function generatePriceHistory(base, vol) {
-      const history = [];
-      let current = base;
-      for (let i = 0; i < 90; i++) {
-        const change = current * (Math.random() * vol * 2 - vol);
-        current = Math.max(1, current + change);
-        history.push(Number(current.toFixed(2)));
-      }
-      return history;
-    }
 
     function updateDetailsPage(security) {
       detailsPanel.innerHTML = `
@@ -201,13 +189,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function trade(type) {
       if (!selected) return alert("Select a security.");
-      const qty = parseInt(tradeQtyInput.value);
-      if (isNaN(qty) || qty <= 0) return alert("Invalid quantity.");
-      const total = qty * selected.price;
+      const qty = Number(tradeQtyInput.value);
+      const status = document.getElementById("tradeStatus");
+      if (!Number.isSafeInteger(qty) || qty <= 0) { status.textContent = "Enter a positive whole quantity."; return; }
+      const total = Math.round(qty * selected.price * 100) / 100;
+      if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
       const key = selected.code;
       const time = new Date().toLocaleTimeString();
       if (type === "buy" && marks >= total) {
-        marks -= total;
+        marks = Math.round((marks - total) * 100) / 100;
         if (!portfolio[key]) portfolio[key] = { units: 0, avgCost: selected.price };
         const holding = portfolio[key];
         const newUnits = holding.units + qty;
@@ -216,15 +206,16 @@ document.addEventListener("DOMContentLoaded", () => {
         logEvent(`🏦 ✅ Bought ${qty} ${key} at ${formatMarks(selected.price)} each for ${formatMarks(total)}`);
       tradeHistory.push(`[${time}] Bought ${qty} ${key} at ${formatMarks(selected.price)}`);
     } else if (type === "sell" && portfolio[key] && portfolio[key].units >= qty) {
-      marks += total;
+      marks = Math.round((marks + total) * 100) / 100;
       const holding = portfolio[key];
       holding.units -= qty;
       if (holding.units === 0) delete portfolio[key];
       logEvent(`🏦 🪙 Sold ${qty} ${key} at ${formatMarks(selected.price)} each for ${formatMarks(total)}`);
       tradeHistory.push(`[${time}] Sold ${qty} ${key} at ${formatMarks(selected.price)}`);
     } else {
-      logEvent(`🏦 ⚠️ Trade failed.`);
+      status.textContent = type === "buy" ? "Insufficient marks." : "Insufficient units."; return;
     }
+    status.textContent = `${type === "buy" ? "Bought" : "Sold"} ${qty} ${key} for ${formatMarks(total)}.`;
     updatePortfolio();
     renderRecentTrades();
     savePortfolio();
@@ -237,6 +228,7 @@ document.addEventListener("DOMContentLoaded", () => {
       for (const code in portfolio) {
         const sec = securities.find(s => s.code === code);
         const holding = portfolio[code];
+        if (!sec) continue;
         const val = sec.price * holding.units;
         const li = document.createElement("li");
         li.textContent = `${code}: ${holding.units} units (avg ${formatMarks(holding.avgCost)} ≈ ${formatMarks(val)})`;
@@ -259,7 +251,8 @@ document.addEventListener("DOMContentLoaded", () => {
       const time = new Date().toLocaleTimeString();
       const entry = `[${time}] ${message}`;
       newsArchive.push(entry);
-      if (entry.includes("💥") || entry.includes("📉")) topStories.push(entry);
+      if (newsArchive.length > 100) newsArchive.shift();
+      if (entry.includes("💥") || entry.includes("📉")) { topStories.push(entry); if (topStories.length > 5) topStories.shift(); }
       localStorage.setItem("newsArchive", JSON.stringify(newsArchive.slice(-100)));
       renderTopStories();
       renderNewsArchive();
@@ -294,14 +287,14 @@ document.addEventListener("DOMContentLoaded", () => {
         code: s.code,
         change: ((s.price - s.basePrice) / s.basePrice) * 100
       }));
-      const gainers = [...withChange].sort((a, b) => b.change - a.change).slice(0, 3);
-      const losers = [...withChange].sort((a, b) => a.change - b.change).slice(0, 3);
+      const gainers = withChange.filter(s => s.change > 0).sort((a, b) => b.change - a.change).slice(0, 3);
+      const losers = withChange.filter(s => s.change < 0).sort((a, b) => a.change - b.change).slice(0, 3);
       gainersBox.innerHTML = `<h3>Top Gainers</h3>${gainers
         .map(g => `<p>${g.code}: ${g.change.toFixed(2)}%</p>`)
-        .join("")}`;
+        .join("") || "<p>No gains yet.</p>"}`;
       losersBox.innerHTML = `<h3>Top Losers</h3>${losers
         .map(l => `<p>${l.code}: ${l.change.toFixed(2)}%</p>`)
-        .join("")}`;
+        .join("") || "<p>No losses yet.</p>"}`;
     }
 
     function populateNPCDropdown() {
@@ -319,7 +312,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!npc) return;
       npcProfileOutput.innerHTML = `
         <h3>${name}</h3>
-        <p>P/L: ${formatMarks(npc.pnl)}</p>
+        <p>Net trading cash flow (this session): ${formatMarks(npc.pnl)}</p>
         <p>Holdings:</p>
         <ul>${Object.entries(npc.holdings).map(([k, v]) => `<li>${k}: ${v}</li>`).join("")}</ul>
         <p>Recent:</p>
@@ -330,9 +323,10 @@ document.addEventListener("DOMContentLoaded", () => {
     function simulateNPC() {
       const name = npcNames[Math.floor(Math.random() * npcNames.length)];
       const target = securities[Math.floor(Math.random() * securities.length)];
-      const qty = Math.floor(Math.random() * 20 + 1);
-      const action = Math.random() < 0.5 ? "buys" : "sells";
       const npc = npcProfiles[name];
+      const owned = npc.holdings[target.code] || 0;
+      const action = owned > 0 && Math.random() < 0.5 ? "sells" : "buys";
+      const qty = Math.min(Math.floor(Math.random() * 20 + 1), action === "sells" ? owned : 20);
       const msg = `🏦 ${name} ${action} ${qty} units of ${target.code} at ${formatMarks(target.price)}`;
       const time = new Date().toLocaleTimeString();
       const entry = `[${time}] ${msg}`;
@@ -341,9 +335,12 @@ document.addEventListener("DOMContentLoaded", () => {
         npcLog.prepend(Object.assign(document.createElement("li"), { textContent: entry }));
       }
       npcTradeLog.push(entry);
+      if (npcTradeLog.length > 100) npcTradeLog.shift();
+      if (npcLog && npcLog.children.length > 100) npcLog.lastElementChild.remove();
       localStorage.setItem("npcTradeLog", JSON.stringify(npcTradeLog.slice(-100)));
       logEvent(msg);
       npc.history.push(entry);
+      if (npc.history.length > 100) npc.history.shift();
 
       if (action === "buys") {
         npc.holdings[target.code] = (npc.holdings[target.code] || 0) + qty;
@@ -353,16 +350,25 @@ document.addEventListener("DOMContentLoaded", () => {
         npc.holdings[target.code] = Math.max(0, (npc.holdings[target.code] || 0) - qty);
       }
 
+      // Ordinary volatility affects all quotes each market turn.
+      securities.forEach(sec => {
+        const drift = (Math.random() * 2 - 1) * sec.volatility;
+        const pressure = sec === target ? (action === "buys" ? 1 : -1) * qty / 4000 : 0;
+        sec.price = Math.max(1, Math.round(sec.price * (1 + drift + pressure) * 100) / 100);
+      });
       if (Math.random() < 0.02) {
         const boomOrBust = Math.random() < 0.5 ? "💥 Magic Surge!" : "📉 Crash!";
         const factor = boomOrBust.includes("Surge") ? 1.25 : 0.75;
-        target.price *= factor;
+        target.price = Math.max(1, Math.round(target.price * factor * 100) / 100);
         logEvent(`${boomOrBust} ${target.code} adjusted to ${formatMarks(target.price)}`);
-        if (selected?.code === target.code) drawChart(target);
-        updateStats(target);
-        updateMarketSummary();
       }
+      securities.forEach(sec => { sec.history.push(sec.price); if (sec.history.length > 90) sec.history.shift(); });
       storeSecurities();
+      if (selected) { updateStats(selected); drawChart(selected); updateDetailsPage(selected); }
+      updatePortfolio();
+      renderNPCProfile(npcSelect.value);
+      updateMarketSummary();
+      notifyTickerUpdate();
     }
 
     // Initial load
@@ -370,7 +376,16 @@ document.addEventListener("DOMContentLoaded", () => {
     renderTopStories();
     populateNPCDropdown();
     updatePortfolio();
+    renderRecentTrades();
+    if (npcLog) npcTradeLog.slice().reverse().forEach(entry => npcLog.appendChild(Object.assign(document.createElement("li"), { textContent: entry })));
+    dropdown.value = securities[0].code;
+    selected = securities[0];
+    updateStats(selected);
+    drawChart(selected);
+    updateDetailsPage(selected);
+    updateMarketSummary();
     notifyTickerUpdate();
+    document.getElementById("advanceMarket").addEventListener("click", simulateNPC);
 
 
     function runSimulations() {
@@ -381,12 +396,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     let intervalId = setInterval(runSimulations, 15000);
+    let paused = false;
+    const pauseButton = document.getElementById("pauseMarket");
+    pauseButton.addEventListener("click", () => {
+      paused = !paused;
+      pauseButton.textContent = paused ? "Resume auto market" : "Pause auto market";
+      if (paused) { clearInterval(intervalId); intervalId = null; }
+      else if (!document.hidden && !intervalId) intervalId = setInterval(runSimulations, 15000);
+    });
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         clearInterval(intervalId);
         intervalId = null;
-      } else if (!intervalId) {
+      } else if (!paused && !intervalId) {
         intervalId = setInterval(runSimulations, 15000);
       }
     });
@@ -395,5 +418,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   } catch (err) {
     console.error("Script Error:", err);
+    const status = document.getElementById("tradeStatus");
+    if (status) status.textContent = "Unable to start the exchange. Check browser storage and reload.";
   }
 });

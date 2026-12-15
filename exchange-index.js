@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return `₥${Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
 
-  SECURITIES.forEach(sec => {
+  loadMarketSecurities().forEach(sec => {
     const row = document.createElement("tr");
     row.innerHTML = `
       <td>${sec.code}</td>
