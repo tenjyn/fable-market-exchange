@@ -47,7 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.getElementById('cashValue').textContent = formatMarks(marks);
     if (!holdingsTable.children.length) holdingsTable.innerHTML = '<tr><td colspan="6">No investments yet. Visit the exchange to buy securities.</td></tr>';
-    const claims=typeof FMXCommerce!=='undefined'&&!window.FMXShared?FMXCommerce.readClaims(localStorage):0;
+    const claims=window.FMXShared?window.FMXShared.portfolio.campaignClaims||0:typeof FMXCommerce!=='undefined'?FMXCommerce.readClaims(localStorage):0;
     totalValueEl.textContent = formatMarks(totalValue-(bank?.debt||0)+claims);
     if(claims){const p=document.createElement('p');p.textContent='Net institutional bank claims: '+formatMarks(claims);totalValueEl.parentElement.append(p);}
     if(bank?.debt){const p=document.createElement('p');p.textContent='Outstanding loan: '+formatMarks(bank.debt)+' (deducted from account value)';totalValueEl.parentElement.append(p);}

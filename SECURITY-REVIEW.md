@@ -20,3 +20,6 @@ Additional regression: HTML snapshot embedding uses a replacement callback, so l
 
 ## v0.9 scope boundary
 New player commercial, difficulty and desk actions are local-only. They are not served as authenticated shared-market operations, and are not trusted inputs to the server. A third-party reviewer still needs to assess the account service independently; no independent certification has been obtained. Do not deploy that service publicly before review.
+
+## v0.10 expanded review scope
+New campaign endpoints use existing origin/session checks and per-account rate limits. Every mutation is server-authorized and persisted through the transaction boundary; players may not change shared difficulty. Shared reserves are global; private ownership and deposit claims are scoped to the authenticated account. Independent review remains mandatory before production hosting; include concurrency, accounting invariants, authentication, and privacy in the review.
