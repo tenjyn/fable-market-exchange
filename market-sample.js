@@ -15,7 +15,7 @@ const FMXSample=(()=>{
   for(const r of rules.settle(a,market,t)){tradeHistory.push("[Day "+t+"] "+r.type+" "+r.code+" ₥"+r.amount.toFixed(2));if(!a.holdings[r.code])delete costs[r.code];}
   for(const p of Object.values(state.profiles))rules.settle(p,market,t);
   rules.roll(market,t);for(const s of market)s.history[s.history.length-1]=s.price;
-  if(t%9===0){const held=market.filter(s=>a.holdings[s.code]);if(held.length&&rng()<.55)trade(held[Math.floor(rng()*held.length)],"sell",1);const candidates=market.filter(s=>s.price<=a.cash*.55&&s.price>=5);if(candidates.length)trade(candidates[Math.floor(rng()*candidates.length)],"buy",1);}
+  if(t%9===0){const held=market.filter(s=>a.holdings[s.code]);if(held.length&&rng()<.55)trade(held[Math.floor(rng()*held.length)],"sell",1);const candidates=market.filter(s=>s.activeListing!==false&&s.price<=a.cash*.55&&s.price>=5);if(candidates.length)trade(candidates[Math.floor(rng()*candidates.length)],"buy",1);}
   analytics.record(a,market,t);commerce.closeHistory(state,market,lib.marketIndices);
  }
  const portfolio=Object.fromEntries(Object.entries(a.holdings).map(([code,units])=>[code,{units,avgCost:costs[code]??market.find(s=>s.code===code).price}]));

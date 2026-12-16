@@ -122,7 +122,7 @@ const FMXEconomy = (() => {
       return w;
     };
     const reserve=openingCash*st.reserve;
-    const buyable=securities.filter(s=>s.price<=Math.max(0,p.cash-reserve));
+    const buyable=securities.filter(s=>s.activeListing!==false&&s.price<=Math.max(0,p.cash-reserve));
     const owned=securities.filter(s=>(p.holdings[s.code]||0)>0);
     const sellChance=st.style==="momentum"?.25:st.style==="contrarian"?.45:.35;
     const sell=owned.length>0&&(!buyable.length||rng()<sellChance);

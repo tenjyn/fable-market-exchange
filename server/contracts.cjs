@@ -4,7 +4,7 @@ function act(state,actor,b){
  const turn=state.economy.turn,rows=state.contracts||(state.contracts=[]),user=name=>state.users.find(u=>u.name===name);
  if(b.action==="offer"){
   const seller=user(actor),buyer=typeof b.buyer==="string"&&user(b.buyer),sec=state.market.find(s=>s.code===b.code);
-  if(!buyer||!seller||buyer===seller||!sec||!Number.isSafeInteger(b.qty)||b.qty<1||b.qty>100000||!Number.isFinite(b.price)||b.price<.01||b.price>1e7||money(b.price)!==b.price||!Number.isSafeInteger(b.duration)||b.duration<1||b.duration>144)throw Error("Invalid counterparty, security, quantity, price or duration.");
+  if(!buyer||!seller||buyer===seller||!sec||sec.activeListing===false||!Number.isSafeInteger(b.qty)||b.qty<1||b.qty>100000||!Number.isFinite(b.price)||b.price<.01||b.price>1e7||money(b.price)!==b.price||!Number.isSafeInteger(b.duration)||b.duration<1||b.duration>144)throw Error("Invalid counterparty, security, quantity, price or duration.");
   if((seller.account.holdings[sec.code]||0)<b.qty)throw Error("Insufficient seller holdings.");
   if(rows.filter(x=>x.status==="open"&&x.expires>turn&&x.seller===actor).length>=20||rows.length>=5000)throw Error("Contract capacity reached.");
   const row={id:"C"+(++state.contractSerial),seller:actor,buyer:buyer.name,code:sec.code,qty:b.qty,price:b.price,created:turn,expires:turn+b.duration,status:"open"};rows.push(row);return row;

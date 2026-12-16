@@ -1,10 +1,10 @@
 // Sticky, distance-based public news and quotations; never mutates the market.
 const FMXTicker=(()=>{
- const speeds={news:28,quotes:40};
+ const speeds={news:16,quotes:20};
  const duration=(width,lane)=>Math.max(1,width/speeds[lane]*1000);
  const marks=n=>"₥"+Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
  function headlines(archive){return (Array.isArray(archive)?archive:[]).filter(v=>typeof v==="string").map(v=>v.replace(/^\[[^\]]+\]\s*/,"")).filter(v=>/^(?:(?:💥 |📉 )?\[DISPATCH\]|\[GM EVENT\]|\[MARKET CLOSE\]|🏦)/u.test(v)&&!/^🏦\s*[✅🪙⚠️]/u.test(v)).map(v=>v.replace(/^(?:💥 |📉 )?\[DISPATCH\]\s*/u,"").replace(/^\[GM EVENT\]\s*/,"Special bulletin — ").replace(/^\[MARKET CLOSE\]\s*/,"").replace(/^🏦\s*/u,"")).slice(-8).reverse();}
- function quotes(market){return (Array.isArray(market)?market:[]).filter(s=>s&&typeof s.code==="string"&&Number.isFinite(s.price)).map(s=>{const prev=s.history?.length>1?s.history.at(-2):s.previous;const change=Number.isFinite(prev)&&prev>0?(s.price/prev-1)*100:null;return {text:s.code+" "+marks(s.price)+" "+(change===null?"—":(change>0?"+":"")+change.toFixed(2)+"%"),tone:change>0?"up":change<0?"down":"flat"};});}
+ function quotes(market){return (Array.isArray(market)?market:[]).filter(s=>s&&s.activeListing!==false&&typeof s.code==="string"&&Number.isFinite(s.price)).map(s=>{const prev=s.history?.length>1?s.history.at(-2):s.previous;const change=Number.isFinite(prev)&&prev>0?(s.price/prev-1)*100:null;return {text:s.code+" "+marks(s.price)+" "+(change===null?"—":(change>0?"+":"")+change.toFixed(2)+"%"),tone:change>0?"up":change<0?"down":"flat"};});}
  function start(){
  let root=document.getElementById("newsTicker");if(!root){root=document.createElement("div");root.id="newsTicker";document.body.prepend(root);}
  const sample=typeof FMXSample!=="undefined"&&FMXSample.active(),shared=!!window.FMXShared||root.dataset.shared==="true",mode=sample?"sample":shared?"shared":"local";
@@ -14,7 +14,7 @@ const FMXTicker=(()=>{
  const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
  root.replaceChildren();root.setAttribute("role","region");root.setAttribute("aria-label","Financial Gazette news and securities ticker");
  const controls=node("div",undefined,"ticker-controls"),brand=node("span","FMX","ticker-brand"),toggle=node("button","Pause","ticker-toggle");toggle.id="tickerPause";toggle.type="button";controls.append(brand,toggle);root.append(controls);
- const lanes={};for(const [key,label] of [["news",sample?"SAMPLE NEWS":"GAZETTE"],["quotes","QUOTES"]]){
+ const lanes={};for(const [key,label] of [["news",sample?"SAMPLE NEWS":"GAZETTE"],["quotes","20 QUOTES"]]){
   const row=node("div",undefined,"ticker-row"),name=node("span",label,"ticker-label"),view=node("div",undefined,"ticker-viewport"),track=node("div",undefined,"ticker-track");view.tabIndex=0;view.setAttribute("aria-label",label+" — scroll horizontally when paused");view.id=key==="news"?"newsViewport":"quotesViewport";track.id=key==="news"?"newsContent":"quotesContent";view.append(track);row.append(name,view);root.append(row);lanes[key]={view,track,key,animation:null,signature:null,offset:0};
  }
  const stopped=()=>paused||media.matches;

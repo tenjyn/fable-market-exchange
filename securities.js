@@ -101,6 +101,12 @@ const SECURITIES = [
   {"code":"LWB","name":"Waste Convoy Credit Notes","price":210,"desc":"Provisional commercial listing: Waste Convoy Credit Notes. Simulation only.","sector":"Finance","volatility":0.025,"region":"Leviathan Waste"}
 ];
 
+// Initial curated player-facing market. Retired listings remain priced for legacy holdings and economic history.
+const ACTIVE_CODES=Object.freeze(["WHT","CWM","CWT","CWC","HMP","LWI","QLI","QLT","ALC","QIG","QIA","HWT","OBL","BRK","SPC","EGS","FGR","FGC","SST","HWC"]);
+const isActiveListing=code=>ACTIVE_CODES.includes(code);
+for(const s of SECURITIES)s.activeListing=isActiveListing(s.code);
+function activeListings(market){return market.filter(s=>isActiveListing(s.code));}
+function tradingListings(market,holdings={}){return market.filter(s=>isActiveListing(s.code)||(typeof holdings[s.code]==="number"?holdings[s.code]:holdings[s.code]?.units)>0);}
 /** Restore validated quotes and actual simulated closing history. */
 function loadMarketSecurities() {
   const previous = loadSavedArray("securitiesData");
@@ -124,4 +130,4 @@ function marketIndices(securities) {
     return {name,count:items.length,points,change:points-100};
   });
 }
-if(typeof module!=="undefined")module.exports={SECURITIES,marketIndices};
+if(typeof module!=="undefined")module.exports={SECURITIES,marketIndices,ACTIVE_CODES,isActiveListing,activeListings,tradingListings};

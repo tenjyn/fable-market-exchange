@@ -66,7 +66,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Populate dropdown
     const grouped = {};
-    securities.forEach(sec => {
+    const visible=tradingListings(securities,portfolio);
+    visible.forEach(sec => {
       if (!grouped[sec.sector]) grouped[sec.sector] = [];
       grouped[sec.sector].push(sec);
     });
@@ -76,7 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
       grouped[sector].forEach(sec => {
         const option = document.createElement("option");
         option.value = sec.code;
-        option.textContent = `${sec.code} - ${sec.name}`;
+        option.textContent = `${sec.code} - ${sec.name}${isActiveListing(sec.code)?"":" (legacy — sell only)"}`;
         optgroup.appendChild(option);
       });
       dropdown.appendChild(optgroup);
@@ -187,6 +188,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const qty = Number(tradeQtyInput.value);
       const status = document.getElementById("tradeStatus");
       if (!Number.isSafeInteger(qty) || qty <= 0) { status.textContent = "Enter a positive whole quantity."; return; }
+      if(type==="buy"&&!isActiveListing(selected.code)){status.textContent="Legacy security: existing holdings may be sold only.";return;}
       if(FMXRules.blocked(control(),selected.code)){status.textContent='Trading suspended.';return;}
       const total = Math.round(qty * selected.price * 100) / 100;
       if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
@@ -323,7 +325,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const total = valid ? Math.round(qty*selected.price*100)/100 : 0;
       const cost = document.getElementById("orderEstimate");
       cost.textContent = valid ? "Order value: "+formatMarks(total)+" · Owned: "+owned : "Enter a positive whole quantity.";
-      document.getElementById("buyButton").disabled = FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks;
+      document.getElementById("buyButton").disabled = !isActiveListing(selected.code) || FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks;
       document.getElementById("sellButton").disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned;
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
       document.getElementById("emergencyStatus").textContent=control().paused?"Market clock paused":FMXRules.blocked(control(),selected.code)?"Trading suspended":"Trading open";
@@ -336,7 +338,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderRecentTrades();
     if (npcLog) npcTradeLog.slice().reverse().forEach(entry => npcLog.appendChild(Object.assign(document.createElement("li"), { textContent: entry })));
     const requestedCode=new URLSearchParams(window.location.search).get("security");
-    selected=securities.find(s=>s.code===requestedCode)||securities[0];
+    selected=visible.find(s=>s.code===requestedCode)||visible[0];
     dropdown.value=selected.code;
     updateStats(selected);
     drawChart(selected);
