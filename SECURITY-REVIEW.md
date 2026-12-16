@@ -17,3 +17,6 @@ Outstanding production gates: independent third-party review; MFA and secure rec
 Public GitHub Pages contains only the static game, no account server or credentials. Local GM and save editing are intentionally not security boundaries.
 
 Additional regression: HTML snapshot embedding uses a replacement callback, so literal dollar replacement sequences and markup in public news cannot alter the surrounding document. Session tokens are constrained to their expected hexadecimal format.
+
+## v0.9 scope boundary
+New player commercial, difficulty and desk actions are local-only. They are not served as authenticated shared-market operations, and are not trusted inputs to the server. A third-party reviewer still needs to assess the account service independently; no independent certification has been obtained. Do not deploy that service publicly before review.

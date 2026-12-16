@@ -27,7 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const market = loadMarketSecurities();
       const value = market.reduce((sum, sec) => sum + (portfolio[sec.code]?.units || 0) * sec.price, marks);
       const equity = document.createElement('p');
-      equity.textContent = `Total account value: ₥${(value-(bank?.debt||0)).toFixed(2)}`;
+      equity.textContent = `Total account value: ₥${(value-(bank?.debt||0)+(typeof FMXCommerce!=='undefined'&&!window.FMXShared?FMXCommerce.netClaims(FMXCommerce.localCampaign(JSON.parse(localStorage.getItem('fmxEconomyV2')||'null')?.commerce?.campaign)):0)).toFixed(2)}`;
       fragment.append(equity);
     }
 
