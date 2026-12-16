@@ -8,5 +8,6 @@ const FMXClock=(()=>{
  function record(c,kind,now=Date.now()){if(kind==="auto"){if(!due(c,now))throw Error("Daily close already processed.");c.lastAutoDay=day(now);c.lastAutoAt=now;}else if(kind==="manual"){c.lastManualAt=now;c.manualDays++;}else throw Error("Unknown close type.");return c;}
  function next(now=Date.now()){let lo=now,hi=now+27*3600000;const d=day(now);while(hi-lo>1000){const mid=Math.floor((lo+hi)/2);if(day(mid)===d)lo=mid;else hi=mid;}return Math.ceil(hi/1000)*1000;}
  function status(c,paused=false,now=Date.now()){return {...c,zone,nextAt:next(now),due:due(c,now),paused};}
- return {zone,day,validDay,restore,due,record,next,status};
+ function describe(c,paused=false,now=Date.now()){const f=new Intl.DateTimeFormat("en-US",{timeZone:zone,dateStyle:"medium",timeStyle:"short"}),stamp=v=>Number.isFinite(v)?f.format(new Date(v))+" CT":"Not yet recorded";return (paused?"Market clock paused. ":"")+"Last scheduled close: "+stamp(c.lastAutoAt)+" · Scheduled date: "+c.lastAutoDay+" · Last manual close: "+stamp(c.lastManualAt)+" · Next scheduled close: "+stamp(next(now));}
+ return {zone,day,validDay,restore,due,record,next,status,describe};
 })();if(typeof module!=="undefined")module.exports=FMXClock;

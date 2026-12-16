@@ -5,7 +5,7 @@ document.addEventListener("DOMContentLoaded",()=>{const $=id=>document.getElemen
  async function post(body,target,path="/api/campaign"){if(posting)return;posting=true;try{const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),v=await r.json();if(!r.ok)throw Error(v.error);location.reload();}catch(e){$(target).textContent=e.message;posting=false;}}
  if(shared&&shared.role!=="admin"){$("campaignMode").disabled=true;$("campaignApply").disabled=true;$("campaignStatus").textContent="Shared difficulty is controlled by the Game Master.";}
 
- function commit(message){data.marks=a.cash;data.tradeHistory.push("[Turn "+state.turn+"] "+message);data.tradeHistory=data.tradeHistory.slice(-2000);savePortfolioData(data);FMXEconomy.write(FMXSaveTxn.storage,state);draw();}
+ function commit(message){data.marks=a.cash;data.tradeHistory.push("[Turn "+state.turn+"] "+message);savePortfolioData(data);FMXEconomy.write(FMXSaveTxn.storage,state);draw();}
  async function run(fn,target){try{await FMXSaveTxn.run(fn);$(target).textContent="Recorded.";}catch(e){$(target).textContent=e.message;}}
  for(const d of FMXCommerce.desks){const o=node("option",d.name);o.value=d.id;$("desk").append(o);}
  function draw(){$("campaignMode").value=c.mode;$("campaignCash").textContent="Available cash "+fmt(a.cash)+" · Market turn "+state.turn;

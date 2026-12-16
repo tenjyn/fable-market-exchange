@@ -245,7 +245,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function savePortfolio() {
-      savePortfolioData({ marks, portfolio, tradeHistory:tradeHistory.slice(-2000),lastIncomeTurn:incomeTurn,bank });
+      savePortfolioData({ marks, portfolio, tradeHistory,lastIncomeTurn:incomeTurn,bank });
     }
 
     function logEvent(message) {

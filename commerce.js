@@ -51,9 +51,12 @@ const FMXCommerce=(()=>{
  function step(state,m,rng=Math.random){
   for(const [code,g] of Object.entries(state.goods)){const adjust=Math.max(-4,Math.min(4,(100-g.inventory)/20));const production=g.production?Math.max(0,g.production+adjust):0;const consumption=Math.max(0,g.consumption-(g.production?0:adjust));g.inventory=Math.min(10000,Math.max(0,g.inventory+Math.round(production*(.9+.2*rng()))-Math.round(consumption*(.9+.2*rng()))));}
   state.manufacturing=manufacturing(state.goods);
-  state.shipments=[];
-  for(const r of routes){if(!state.routeState[r.id])continue;const a=m.find(s=>s.region===r.from&&s.sector===r.sector&&state.goods[s.code]),b=m.find(s=>s.region===r.to&&s.sector===r.sector&&state.goods[s.code]);if(!a||!b)continue;const x=state.goods[a.code],y=state.goods[b.code],qty=Math.floor(Math.max(0,Math.min(r.capacity,x.inventory-100,100-y.inventory)));if(qty){x.inventory-=qty;y.inventory+=qty;state.shipments.push({route:r.id,from:a.code,to:b.code,qty});}}
+  ship(state,m);
   for(const s of m){const g=state.goods[s.code];if(!g)continue;s.supply=Math.max(25,Math.min(250,g.inventory));s.demand=Math.max(25,Math.min(250,(s.demand||100)*.85+15));}
+ }
+ function ship(state,m){state.shipments=[];
+  for(const r of routes){if(!state.routeState[r.id])continue;const a=m.find(s=>s.region===r.from&&s.sector===r.sector&&state.goods[s.code]),b=m.find(s=>s.region===r.to&&s.sector===r.sector&&state.goods[s.code]);if(!a||!b)continue;const x=state.goods[a.code],y=state.goods[b.code],qty=Math.floor(Math.max(0,Math.min(r.capacity,x.inventory-100,100-y.inventory)));if(qty){x.inventory-=qty;y.inventory+=qty;state.shipments.push({route:r.id,from:a.code,to:b.code,qty});}}
+  return state.shipments;
  }
  function bank(raw){return {debt:Number.isFinite(raw?.debt)&&raw.debt>=0?money(raw.debt):0,lastTurn:Number.isSafeInteger(raw?.lastTurn)&&raw.lastTurn>=0?raw.lastTurn:0};}
  function borrow(a,amount,turn){if(!Number.isSafeInteger(amount)||amount<1||a.bank.debt+amount>1000)throw Error("Loan must be whole Marks, within the ₥1,000 credit limit.");a.cash=money(a.cash+amount);a.bank.debt=money(a.bank.debt+amount);a.bank.lastTurn=Math.max(a.bank.lastTurn,turn);}
@@ -68,5 +71,5 @@ const FMXCommerce=(()=>{
   b.cash=money(b.cash+a.cash);for(const [code,qty] of Object.entries(a.holdings))b.holdings[code]=(b.holdings[code]||0)+qty;
   a.cash=0;a.holdings={};a.status="inactive";a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
  }
- return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,bank,borrow,repay,interest,reorganize};
+ return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
