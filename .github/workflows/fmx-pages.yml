@@ -36,7 +36,7 @@ jobs:
           cp assets/arman-map.webp public/assets/
           touch public/.nojekyll
           echo '8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579  public/assets/arman-map.webp' | sha256sum -c -
-          printf 'FMX v1.0 release commit: %s\n' "$GITHUB_SHA" > public/release.txt
+          printf 'FMX v1.1 release commit: %s\n' "$GITHUB_SHA" > public/release.txt
       - uses: actions/upload-artifact@v4
         with:
           name: FMX-playable-static-demo

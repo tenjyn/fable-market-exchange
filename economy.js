@@ -90,7 +90,12 @@ const FMXEconomy = (() => {
     try { return restore(typeof window!=="undefined"&&window.FMXShared?window.FMXShared.economy:JSON.parse(storage.getItem("fmxEconomyV2")), securities); }
     catch { return restore(null,securities); }
   }
-  function write(storage,state) { storage.setItem("fmxEconomyV2",JSON.stringify(state)); }
+  function write(storage,state) {
+    // Page-local campaign objects may predate initial migration. Never overwrite persisted caps.
+    let prior;try{prior=JSON.parse(storage.getItem("fmxEconomyV2"))?.issueCaps;}catch{}
+    if(prior)state.issueCaps={...(state.issueCaps||{}),...prior};
+    storage.setItem("fmxEconomyV2",JSON.stringify(state));
+  }
   function equity(profile,securities) {
     return money(securities.reduce((total,s) => total + (profile.holdings[s.code] || 0)*s.price,profile.cash));
   }

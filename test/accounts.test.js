@@ -7,3 +7,13 @@ test("server roles, isolated accounts, same-origin writes, hidden events and per
  await req("/api/logout",{},p.cookie);assert.equal((await req("/api/me",undefined,p.cookie)).status,401);
  }finally{await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true});}
 });
+test("shared exchange conserves global stock and rejects concurrent oversubscription",async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"fmx-supply-")),file=path.join(dir,"state.json"),origin="http://127.0.0.1:8080",password="test-only-supply-password",opts={file,origin,adminPassword:password,allowInsecureLocal:true};let server;
+ async function start(){server=createServer(opts);await new Promise(r=>server.listen(0,"127.0.0.1",r));}
+ async function stop(){await new Promise(r=>server.close(r));server=null;}
+ async function req(p,data,cookie){const res=await fetch("http://127.0.0.1:"+server.address().port+p,{method:data===undefined?"GET":"POST",headers:{...(data===undefined?{}:{"Content-Type":"application/json",Origin:origin}),...(cookie?{Cookie:cookie}:{})},body:data===undefined?undefined:JSON.stringify(data)});return {status:res.status,body:await res.json(),cookie:res.headers.get("set-cookie")?.split(";")[0]};}
+ try{await start();assert.equal((await req("/api/register",{name:"merchant",password:"test-only-merchant-pass"})).status,200);await stop();
+  const saved=JSON.parse(fs.readFileSync(file));for(const u of saved.users){u.account.cash=1000000;u.account.holdings={};u.account.costs={};}const admin=saved.users.find(u=>u.name==="director");admin.account.holdings.WHT=1999;admin.account.costs.WHT=120;fs.writeFileSync(file,JSON.stringify(saved));await start();const x=await req("/api/login",{name:"director",password}),y=await req("/api/login",{name:"merchant",password:"test-only-merchant-pass"});assert.equal(x.status,200);assert.equal(y.status,200);assert.equal((await req("/api/market")).body.supply.WHT.available,1);
+  const orders=await Promise.all([req("/api/trade",{code:"WHT",qty:1,action:"buy"},x.cookie),req("/api/trade",{code:"WHT",qty:1,action:"buy"},y.cookie)]);assert.deepEqual(orders.map(z=>z.status).sort(),[200,409]);assert.equal((await req("/api/market")).body.supply.WHT.available,0);assert.equal((await req("/api/trade",{code:"WHT",qty:1,action:"sell"},x.cookie)).status,200);assert.equal((await req("/api/market")).body.supply.WHT.available,1);await stop();await start();assert.equal((await req("/api/market")).body.supply.WHT.available,1);assert.equal((await req("/api/market")).body.supply.WHT.issued,2000);
+ }finally{if(server)await stop();fs.rmSync(dir,{recursive:true,force:true});}
+});
