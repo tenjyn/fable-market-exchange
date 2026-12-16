@@ -21,12 +21,12 @@
     </nav>
   </header>
   <main>
-    <p class="demo-notice">FMX v0.12 • Fictional market simulation • No real money • One active trading tab recommended</p>
+    <p class="demo-notice">FMX v0.13 • Fictional market simulation • No real money • Daily close at midnight Central Time</p><div id="sampleBanner"></div>
     <p class="eyebrow">The commercial bulletin of Fable</p>
     <h2 class="masthead">Welcome to the Fable Market Exchange</h2>
-    <p>Begin with ₥1,000 in fictional marks, buy or sell securities, and watch the economy evolve. Advance the market manually, or start automatic trading for a new market turn every 15 seconds.</p>
+    <p>Follow daily closing prices, regional markets and your investments. The market advances automatically once per day, or manually for testing.</p>
     <p><a class="primary-link" href="exchange.html">Enter the exchange</a></p>
-    <section id="dashboardSummary" aria-label="Account overview"></section>
+    <section id="dashboardSummary" class="market-kpis" aria-label="Account overview"></section><section class="market-chart-panel"><div class="panel-heading"><h2>Historical performance</h2><span id="chartAsOf" class="muted"></span></div><div class="quote-controls"><label>Chart series <select id="chartSeries"></select></label><fieldset class="chart-ranges"><legend>Time range</legend><button type="button" data-days="7">7D</button><button type="button" data-days="30">30D</button><button type="button" data-days="90">90D</button><button type="button" data-days="365">1Y</button><button type="button" data-days="1000">1000D</button><button type="button" data-days="0">All</button></fieldset></div><div id="chartHeadline" class="chart-headline"></div><svg id="marketChart" viewBox="0 0 720 270" role="img" aria-label="Historical daily closing line chart"></svg><div id="chartReadout" class="chart-readout" aria-live="polite"></div><label class="chart-scrub">Inspect historical close <input id="chartCursor" type="range" min="0" max="0" value="0"></label><p class="muted" id="chartCoverage"></p></section><section><div class="panel-heading"><h2>Daily market movers</h2><span class="muted">Versus previous close</span></div><div class="mover-grid" id="marketMovers"></div></section><section><div class="panel-heading"><h2>All securities</h2><span id="quoteCount" class="muted"></span></div><div class="quote-controls"><label>Search <input id="quoteSearch" placeholder="Ticker or security name"></label><label>Region <select id="quoteRegion"><option value="">All regions</option></select></label><label>Sort <select id="quoteSort"><option value="code">Ticker</option><option value="price-desc">Price ↓</option><option value="price-asc">Price ↑</option><option value="gain">Daily gain ↓</option><option value="loss">Daily loss ↑</option></select></label></div><div class="table-wrap"><table class="quote-table"><thead><tr><th>Security</th><th>Last close</th><th>Day ±</th><th>Day %</th><th>30-day trend</th><th>Action</th></tr></thead><tbody id="quoteRows"></tbody></table></div></section>
     <section><h2>Regional market indices</h2><p class="muted">Equal-weight price relatives; opening reference = 100.</p><div id="regionalIndices"></div></section>
     <div class="feature-grid"><section><h2>Trading floor</h2><p>100 instruments across seven sectors and ten regional markets.</p><a href="exchange.html">Place a trade</a></section><section><h2>Institutional activity</h2><p>Observe ten independent fictional financial institutions with funded ledgers.</p><a href="npc.html">Inspect the trade register</a></section><section><h2>The Financial Gazette</h2><p>Read the latest public economic dispatches and market reports.</p><a href="archive.html">Read the Gazette</a></section><section><h2>The Merchant’s Registry</h2><p>Explore all 100 listed instruments and ten institutional dossiers.</p><a href="registry.html">Browse the Registry</a></section></div>
     <p>
@@ -39,7 +39,7 @@
   <script src="storage.js"></script>
   <script src="market-rules.js"></script><script src="commerce.js"></script><script src="securities.js"></script>
   <script src="news-ticker.js"></script>
-  <script src="dashboard.js"></script>
+  
   <script src="regional-indices.js"></script>
-<script src="economy.js"></script><script src="gm-events.js"></script><script src="daily-clock.js"></script><script src="local-daily.js"></script></body>
+<script src="economy.js"></script><script src="gm-events.js"></script><script src="daily-clock.js"></script><script src="market-analytics.js"></script><script src="market-sample.js"></script><script src="market-views.js"></script><script src="dashboard.js"></script><script src="local-daily.js"></script></body>
 </html>

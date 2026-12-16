@@ -42,7 +42,7 @@ jobs:
         run: |
           mkdir -p public/assets
           cp index.html exchange.html portfolio.html exchange-index.html npc.html archive.html admin.html registry.html atlas.html bank.html campaign.html history.html public/
-          cp storage.js daily-clock.js local-daily.js market-rules.js commerce.js securities.js economy.js script.js gm-events.js admin.js emergency.js corporate.js bank.js campaign.js history.js save-manager.js dashboard.js regional-indices.js news-ticker.js portfolio.js exchange-index.js npc-log.js institutions.js archive.js gazette-model.js registry.js atlas-hotspots.js atlas.js style.css public/
+          cp storage.js market-analytics.js market-sample.js market-views.js daily-clock.js local-daily.js market-rules.js commerce.js securities.js economy.js script.js gm-events.js admin.js emergency.js corporate.js bank.js campaign.js history.js save-manager.js dashboard.js regional-indices.js news-ticker.js portfolio.js exchange-index.js npc-log.js institutions.js archive.js gazette-model.js registry.js atlas-hotspots.js atlas.js style.css public/
           cp assets/fmx-seal.svg assets/fmx-wordmark.svg public/assets/
           if [ -f assets/arman-map.webp ]; then cp assets/arman-map.webp public/assets/; fi
           touch public/.nojekyll

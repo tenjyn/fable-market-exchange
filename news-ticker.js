@@ -9,10 +9,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function renderTicker() {
-    const archive = loadSavedArray('newsArchive').filter(e => typeof e === 'string').slice(-5);
-    const prices = loadMarketSecurities().map(s => {
-      const change = s.basePrice ? ((s.price - s.basePrice) / s.basePrice) * 100 : 0;
-      return `${s.code} ${formatMarks(s.price)} (${change.toFixed(2)}%)`;
+    const sample=typeof FMXSample!=='undefined'&&FMXSample.active();const archive = sample?[]:loadSavedArray('newsArchive').filter(e => typeof e === 'string').slice(-5);
+    const prices = (sample?FMXSample.build().market:loadMarketSecurities()).map(s => {
+      const previous=s.history?.length>1?s.history.at(-2):null;const change=previous>0?((s.price-previous)/previous)*100:null;
+      return `${s.code} ${formatMarks(s.price)} (${change===null?'no prior close':(change>=0?'+':'')+change.toFixed(2)+'% daily'})`;
     });
     const items = [...prices, ...archive];
     if (items.length === 0) {
