@@ -4,14 +4,14 @@ const FMXSample=(()=>{
  const lib=typeof module!=="undefined"?{...require("./securities.js"),rules:require("./market-rules.js"),economy:require("./economy.js"),commerce:require("./commerce.js"),analytics:require("./market-analytics.js")} : {SECURITIES,rules:FMXRules,economy:FMXEconomy,commerce:FMXCommerce,analytics:FMXAnalytics,marketIndices};
  let memo;
  function build(){if(memo)return memo;const {rules,economy,commerce,analytics}=lib;let seed=271828;const rng=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
- const market=lib.SECURITIES.map(s=>rules.restore({...s,basePrice:s.price,history:[s.price]},null)),state=economy.restore(null,market),a={cash:1000,holdings:{},bank:commerce.bank(),lastIncomeTurn:0,equityHistory:[]},costs={},tradeHistory=[];
+ const market=lib.SECURITIES.map(s=>rules.restore({...s,basePrice:s.price,history:[s.price]},null)),state=economy.restore(null,market),a={cash:1000,holdings:{},bank:commerce.bank(),lastIncomeTurn:0,equityHistory:[]},costs={},tradeHistory=[],news=[];
  const money=rules.money;
  function trade(s,side,qty){const owned=a.holdings[s.code]||0,n=economy.trade(a,s,side,qty);if(!n)return;if(side==="buy")costs[s.code]=((costs[s.code]||0)*owned+n*s.price)/(owned+n);else if(!a.holdings[s.code])delete costs[s.code];rules.pressure(s,n,side);tradeHistory.push("[Day "+state.turn+"] "+side+" "+n+" "+s.code+" at ₥"+s.price.toFixed(2));}
  analytics.record(a,market,0);commerce.closeHistory(state,market,lib.marketIndices);
  // Start with a small diversified account; continue a deterministic, occasional trading policy.
  for(const code of ["WHT","CWT","HMP","ALC"])trade(market.find(s=>s.code===code),"buy",1);
  for(let t=1;t<=1000;t++){
-  economy.turn(state,market,rng);
+  const result=economy.turn(state,market,rng);if(result.dispatch)news.push('[Day '+t+'] [DISPATCH] '+result.dispatch.title+'. '+result.dispatch.detail);
   for(const r of rules.settle(a,market,t)){tradeHistory.push("[Day "+t+"] "+r.type+" "+r.code+" ₥"+r.amount.toFixed(2));if(!a.holdings[r.code])delete costs[r.code];}
   for(const p of Object.values(state.profiles))rules.settle(p,market,t);
   rules.roll(market,t);for(const s of market)s.history[s.history.length-1]=s.price;
@@ -19,7 +19,7 @@ const FMXSample=(()=>{
   analytics.record(a,market,t);commerce.closeHistory(state,market,lib.marketIndices);
  }
  const portfolio=Object.fromEntries(Object.entries(a.holdings).map(([code,units])=>[code,{units,avgCost:costs[code]??market.find(s=>s.code===code).price}]));
- memo={market,state,account:{marks:a.cash,portfolio,tradeHistory:tradeHistory.slice(-100),bank:a.bank,equityHistory:a.equityHistory,campaignClaims:0}};return memo;
+ memo={market,state,news:news.slice(-8),account:{marks:a.cash,portfolio,tradeHistory:tradeHistory.slice(-100),bank:a.bank,equityHistory:a.equityHistory,campaignClaims:0}};return memo;
  }
  function active(){return typeof window!=="undefined"&&!window.FMXShared&&new URLSearchParams(location.search).get("sample")==="1000";}
  return {build,active};

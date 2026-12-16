@@ -68,35 +68,6 @@ button:hover {
   background-color: #00ddb4;
 }
 
-#newsTicker {
-  font-family: monospace;
-  background-color: #1e1e1e;
-  color: #00ffc8;
-  padding: 15px;
-  font-size: 18px;
-  overflow: hidden;
-  border-bottom: 1px solid #333;
-  position: sticky;
-  top: 0;
-  z-index: 1000;
-}
-
-#newsContent {
-  display: inline-block;
-  white-space: nowrap;
-  position: absolute;
-  will-change: transform;
-  animation: ticker 30s linear infinite;
-}
-
-@keyframes ticker {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(-100%);
-  }
-}
 
 #portfolioList li, #npcLog li, #tradeHistory li {
   list-style: none;
@@ -134,8 +105,6 @@ nav { line-height: 2.2; }
 main a { color: #7ad9ff; }
 .primary-link { display: inline-block; background: #00ffc8; color: #111; font-weight: 700; padding: .7rem 1rem; border-radius: .4rem; }
 .demo-notice { color: #c6d7d4; border: 1px solid #46524e; padding: .7rem 1rem; margin: 0; border-radius: .4rem; }
-#newsTicker { min-height: 3rem; }
-#newsContent { position: relative; }
 #eventArchive, #npcLog { max-height: 16rem; overflow: auto; }
 section { min-width: 0; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
@@ -145,7 +114,6 @@ input, select { max-width: 100%; color: #f0f0f0; background: #242424; padding: .
 #tradeQty { width: 7rem; }
 :focus-visible { outline: 3px solid #ffca6f; outline-offset: 3px; }
 #tradeStatus { min-height: 1.5em; color: #ffca6f; }
-@media (prefers-reduced-motion: reduce) { #newsContent { animation: none !important; } }
 @media (max-width: 600px) { main { padding: 12px; gap: 15px; } section { padding: 14px; } nav a { margin: 0 4px; } }
 
 /* Fable financial terminal — a brass-and-forest ledger, not a modern brokerage. */
@@ -164,7 +132,6 @@ button,.primary-link { background:var(--gold); color:#1a251d; font-weight:650; }
 button:hover { background:#ead5a3; }
 button:disabled { opacity:.45; cursor:not-allowed; }
 #sellButton,#pauseMarket { background:#34463b; color:var(--paper); border:1px solid var(--line); }
-#newsTicker { color:var(--gold); background:#111a15; font-size:.9rem; border-color:var(--line); }
 .demo-notice { color:var(--muted); border-color:var(--line); font-size:.85rem; }
 .muted { color:var(--muted); }
 #tradeStatus { color:var(--gold); }

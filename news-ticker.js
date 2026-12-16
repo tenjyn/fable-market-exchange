@@ -1,34 +1,37 @@
-// news-ticker.js - handles persistent scrolling news banner
-
-document.addEventListener('DOMContentLoaded', () => {
-  const ticker = document.getElementById('newsContent');
-  if (!ticker) return;
-
-  function formatMarks(amount) {
-    return `₥${Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-
-  function renderTicker() {
-    const sample=typeof FMXSample!=='undefined'&&FMXSample.active();const archive = sample?[]:loadSavedArray('newsArchive').filter(e => typeof e === 'string').slice(-5);
-    const prices = (sample?FMXSample.build().market:loadMarketSecurities()).map(s => {
-      const previous=s.history?.length>1?s.history.at(-2):null;const change=previous>0?((s.price-previous)/previous)*100:null;
-      return `${s.code} ${formatMarks(s.price)} (${change===null?'no prior close':(change>=0?'+':'')+change.toFixed(2)+'% daily'})`;
-    });
-    const items = [...prices, ...archive];
-    if (items.length === 0) {
-      ticker.textContent = 'No news yet';
-      return;
-    }
-    const content = items.join('  |  ');
-    ticker.textContent = content + '  |  ' + content;
-
-    ticker.style.animation = 'none';
-    void ticker.offsetWidth;
-    ticker.style.animation = '';
-    ticker.style.animation = 'ticker 30s linear infinite';
-  }
-
-  renderTicker();
-  setInterval(renderTicker, 15000);
-  document.addEventListener('news:ticker-refresh', renderTicker);
-});
+// Sticky, distance-based public news and quotations; never mutates the market.
+const FMXTicker=(()=>{
+ const speeds={news:28,quotes:40};
+ const duration=(width,lane)=>Math.max(1,width/speeds[lane]*1000);
+ const marks=n=>"₥"+Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+ function headlines(archive){return (Array.isArray(archive)?archive:[]).filter(v=>typeof v==="string").map(v=>v.replace(/^\[[^\]]+\]\s*/,"")).filter(v=>/^(?:(?:💥 |📉 )?\[DISPATCH\]|\[GM EVENT\]|\[MARKET CLOSE\]|🏦)/u.test(v)&&!/^🏦\s*[✅🪙⚠️]/u.test(v)).map(v=>v.replace(/^(?:💥 |📉 )?\[DISPATCH\]\s*/u,"").replace(/^\[GM EVENT\]\s*/,"Special bulletin — ").replace(/^\[MARKET CLOSE\]\s*/,"").replace(/^🏦\s*/u,"")).slice(-8).reverse();}
+ function quotes(market){return (Array.isArray(market)?market:[]).filter(s=>s&&typeof s.code==="string"&&Number.isFinite(s.price)).map(s=>{const prev=s.history?.length>1?s.history.at(-2):s.previous;const change=Number.isFinite(prev)&&prev>0?(s.price/prev-1)*100:null;return {text:s.code+" "+marks(s.price)+" "+(change===null?"—":(change>0?"+":"")+change.toFixed(2)+"%"),tone:change>0?"up":change<0?"down":"flat"};});}
+ function start(){
+ let root=document.getElementById("newsTicker");if(!root){root=document.createElement("div");root.id="newsTicker";document.body.prepend(root);}
+ const sample=typeof FMXSample!=="undefined"&&FMXSample.active(),shared=!!window.FMXShared||root.dataset.shared==="true",mode=sample?"sample":shared?"shared":"local";
+ const pref="fmxTickerPausedV1",phase="fmxTickerPhaseV1:"+mode,media=matchMedia("(prefers-reduced-motion: reduce)");
+ const get=(key)=>{try{return sessionStorage.getItem(key);}catch{return null;}},put=(key,v)=>{try{sessionStorage.setItem(key,v);}catch{}};
+ let paused=get(pref)==="1",hover=false,focus=false,remote=null,fetching=false,saved={};try{saved=JSON.parse(get(phase)||"{}");}catch{}
+ const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
+ root.replaceChildren();root.setAttribute("role","region");root.setAttribute("aria-label","Financial Gazette news and securities ticker");
+ const controls=node("div",undefined,"ticker-controls"),brand=node("span","FMX","ticker-brand"),toggle=node("button","Pause","ticker-toggle");toggle.id="tickerPause";toggle.type="button";controls.append(brand,toggle);root.append(controls);
+ const lanes={};for(const [key,label] of [["news",sample?"SAMPLE NEWS":"GAZETTE"],["quotes","QUOTES"]]){
+  const row=node("div",undefined,"ticker-row"),name=node("span",label,"ticker-label"),view=node("div",undefined,"ticker-viewport"),track=node("div",undefined,"ticker-track");view.tabIndex=0;view.setAttribute("aria-label",label+" — scroll horizontally when paused");view.id=key==="news"?"newsViewport":"quotesViewport";track.id=key==="news"?"newsContent":"quotesContent";view.append(track);row.append(name,view);root.append(row);lanes[key]={view,track,key,animation:null,signature:null,offset:0};
+ }
+ const stopped=()=>paused||media.matches;
+ function offset(l){const t=Number(l.animation?.currentTime);return l.animation&&Number.isFinite(t)&&l.width>0?(t%duration(l.width,l.key))/duration(l.width,l.key)*l.width:stopped()?l.view.scrollLeft:l.offset||0;}
+ function store(){const out={};for(const [k,l] of Object.entries(lanes))out[k]={signature:l.signature,offset:offset(l)};put(phase,JSON.stringify(out));}
+ function animate(l,at){l.animation?.cancel();l.offset=at||0;if(!l.width||stopped())return;const t=duration(l.width,l.key);l.animation=l.track.animate([{transform:"translateX(0px)"},{transform:"translateX(-"+l.width+"px)"}],{duration:t,iterations:Infinity,easing:"linear"});l.animation.currentTime=((l.offset%l.width+l.width)%l.width)/l.width*t;}
+ function updatePause(){root.classList.toggle("ticker-static",stopped());toggle.textContent=media.matches?"Paused":paused?"Resume":"Pause";toggle.disabled=media.matches;toggle.setAttribute("aria-pressed",String(stopped()));toggle.setAttribute("aria-label",stopped()?"Resume ticker motion":"Pause ticker motion");for(const l of Object.values(lanes)){if(stopped()){if(l.animation){l.offset=offset(l);l.animation.cancel();l.animation=null;l.view.scrollLeft=l.offset;}}else if(!l.animation&&l.width){animate(l,l.view.scrollLeft||l.offset);l.view.scrollLeft=0;}if(l.animation){if(hover||focus||document.hidden)l.animation.pause();else l.animation.play();}}}
+ function render(l,items,force=false){const sig=JSON.stringify(items);if(sig===l.signature&&!force)return;const old=l.signature,at=old===sig?offset(l):!old&&saved[l.key]?.signature===sig?saved[l.key].offset:0;l.animation?.cancel();l.animation=null;l.signature=sig;l.track.replaceChildren();const group=node("div",undefined,"ticker-group");for(const item of items){const t=typeof item==="string"?{text:item}:item;group.append(node("span",t.text,"ticker-item "+(t.tone?"ticker-"+t.tone:"")),node("span","◆","ticker-separator"));}l.track.append(group);
+  l.width=group.getBoundingClientRect().width;if(l.width>0){const copies=Math.max(2,Math.ceil(l.view.clientWidth/l.width)+1);for(let i=1;i<copies;i++){const clone=group.cloneNode(true);clone.setAttribute("aria-hidden","true");l.track.append(clone);}}
+  l.offset=at;animate(l,at);if(stopped())l.view.scrollLeft=at;updatePause();
+ }
+ function data(){if(sample){const x=FMXSample.build();return {market:x.market,archive:x.news||[],turn:x.state.turn};}if(remote)return remote;if(shared&&window.FMXShared)return {market:window.FMXShared.arrays.securitiesData,archive:window.FMXShared.arrays.newsArchive,turn:window.FMXShared.economy.turn};if(shared)return {market:[],archive:[],turn:null};let turn=0;try{turn=JSON.parse(localStorage.getItem("fmxEconomyV2")||"null")?.turn??0;}catch{}return {market:loadMarketSecurities(),archive:loadSavedArray("newsArchive"),turn};}
+ function refresh(force=false){const d=data(),news=headlines(d.archive),q=quotes(d.market);render(lanes.news,news.length?news:[sample?"Sample trading day 1000 — simulated market history.":d.turn===null?"Connecting to the public market bulletin…":"Market day "+d.turn+" — no new public dispatches. Scheduled close at midnight Central Time."],force);render(lanes.quotes,q.length?q:[{text:"Awaiting market quotations",tone:"flat"}],force);}
+ async function poll(){if(!shared||fetching||document.hidden)return;fetching=true;try{const r=await fetch("/api/ticker",{cache:"no-store"});if(r.ok){remote=await r.json();refresh();}}catch{}finally{fetching=false;}}
+ toggle.onclick=()=>{paused=!paused;put(pref,paused?"1":"0");updatePause();store();};root.addEventListener("pointerenter",()=>{hover=true;updatePause();});root.addEventListener("pointerleave",()=>{hover=false;updatePause();});root.addEventListener("focusin",e=>{focus=e.target!==toggle;updatePause();});root.addEventListener("focusout",e=>{if(!root.contains(e.relatedTarget)){focus=false;updatePause();}});
+ media.addEventListener("change",updatePause);document.addEventListener("visibilitychange",()=>{updatePause();if(!document.hidden){refresh();poll();}});window.addEventListener("pagehide",store);window.addEventListener("storage",e=>{if(!sample&&["newsArchive","securitiesData","fmxEconomyV2"].includes(e.key))refresh();});document.addEventListener("news:ticker-refresh",()=>{refresh();poll();});window.addEventListener("resize",()=>refresh(true));
+ refresh();poll();setInterval(()=>{if(!document.hidden){refresh();poll();}},60000);
+ }
+ return {speeds,duration,headlines,quotes,start};
+})();if(typeof module!=="undefined")module.exports=FMXTicker;else document.addEventListener("DOMContentLoaded",FMXTicker.start);
