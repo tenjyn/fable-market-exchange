@@ -4,7 +4,7 @@ const FMXSample=(()=>{
  const lib=typeof module!=="undefined"?{...require("./securities.js"),rules:require("./market-rules.js"),economy:require("./economy.js"),commerce:require("./commerce.js"),analytics:require("./market-analytics.js")} : {SECURITIES,rules:FMXRules,economy:FMXEconomy,commerce:FMXCommerce,analytics:FMXAnalytics,marketIndices};
  let memo;
  function build(){if(memo)return memo;const {rules,economy,commerce,analytics}=lib;let seed=271828;const rng=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
- const market=lib.SECURITIES.map(s=>rules.restore({...s,basePrice:s.price,history:[s.price]},null)),state=economy.restore(null,market),a={cash:1000,holdings:{},bank:commerce.bank(),lastIncomeTurn:0,equityHistory:[]},costs={},tradeHistory=[],news=[];
+ const market=lib.SECURITIES.filter(s=>s.activeListing!==false).map(s=>rules.restore({...s,basePrice:s.price,history:[s.price]},null)),state=economy.restore(null,market),a={cash:1000,holdings:{},bank:commerce.bank(),lastIncomeTurn:0,equityHistory:[]},costs={},tradeHistory=[],news=[];
  const money=rules.money;
  function trade(s,side,qty){const owned=a.holdings[s.code]||0,n=economy.trade(a,s,side,qty);if(!n)return;if(side==="buy")costs[s.code]=((costs[s.code]||0)*owned+n*s.price)/(owned+n);else if(!a.holdings[s.code])delete costs[s.code];rules.pressure(s,n,side);tradeHistory.push("[Day "+state.turn+"] "+side+" "+n+" "+s.code+" at ₥"+s.price.toFixed(2));}
  analytics.record(a,market,0);commerce.closeHistory(state,market,lib.marketIndices);

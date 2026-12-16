@@ -120,8 +120,11 @@ function loadMarketSecurities() {
   });
 }
 
-// Equal-weight normalized price indices. 100 = each constituent's catalog opening price.
+// Equal-weight price relatives for the fixed 20 active constituents only. 100 = opening reference, not listing count.
+const FMX_INDEX_BASIS='active20-v1';
 function marketIndices(securities) {
+  securities=activeListings(securities);
+  if(!securities.length)return [];
   const groups = new Map();
   groups.set("FMX Composite",securities);
   for(const s of securities){if(!s.region)continue;if(!groups.has(s.region))groups.set(s.region,[]);groups.get(s.region).push(s);}
@@ -130,4 +133,20 @@ function marketIndices(securities) {
     return {name,count:items.length,points,change:points-100};
   });
 }
-if(typeof module!=="undefined")module.exports={SECURITIES,marketIndices,ACTIVE_CODES,isActiveListing,activeListings,tradingListings};
+// Reconstruct comparable history only when every constituent has a retained close for that turn.
+// Old aggregate rows are not overwritten or relabeled. Old 100-instrument goods totals are not convertible.
+function activeMarketHistory(state,market){
+  const active=activeListings(market),turn=state.turn;
+  if(active.length!==ACTIVE_CODES.length||!Number.isSafeInteger(turn)||turn<0)return [];
+  const byTurn=new Map((state.history||[]).map(row=>[row.turn,row]));
+  const start=Math.max(0,...active.map(s=>turn-(s.history?.length||0)+1));
+  const out=[];
+  for(let day=start;day<=turn;day++){
+    const closes=active.map(s=>({...s,price:s.history[day-turn+s.history.length-1]}));
+    if(closes.some(s=>!Number.isFinite(s.price)||s.price<=0))continue;
+    const old=byTurn.get(day),compatible=old?.basis===FMX_INDEX_BASIS;
+    out.push({turn:day,basis:FMX_INDEX_BASIS,indices:Object.fromEntries(marketIndices(closes).map(i=>[i.name,i.points])),inventory:compatible&&Number.isFinite(old.inventory)?old.inventory:null,shipments:compatible&&Number.isFinite(old.shipments)?old.shipments:null});
+  }
+  return out;
+}
+if(typeof module!=="undefined")module.exports={SECURITIES,marketIndices,ACTIVE_CODES,isActiveListing,activeListings,tradingListings,activeMarketHistory,FMX_INDEX_BASIS};

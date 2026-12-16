@@ -107,7 +107,7 @@ const FMXEconomy = (() => {
     return qty;
   }
   function applyDispatch(securities,event) {
-    const affected = securities.filter(s => event.codes ? event.codes.includes(s.code) : event.region ? s.region === event.region : s.sector === event.sector);
+    const affected = securities.filter(s => s.activeListing!==false && (event.codes ? event.codes.includes(s.code) : event.region ? s.region === event.region : s.sector === event.sector));
     for (const s of affected) s.price = Math.max(1,money(s.price*event.factor));
     return affected.map(s=>s.code);
   }
@@ -148,14 +148,15 @@ const FMXEconomy = (() => {
     const qty=trade(p,target,action,order.qty);
     if(rules&&qty)rules.pressure(target,qty,action);
     for(const s of securities) {
+      if(s.activeListing===false)continue; // preserve legacy liquidation reference; no active market repricing
       const drift = (rng()*2-1)*s.volatility*cfg.vol;
       const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
       s.price = rules?rules.stabilize(s,drift+pressure+rules.fundamentals(s,rng)):Math.max(1,money(s.price*(1+drift+pressure)));
     }
     let dispatch = null;
     if (state.turn % cfg.interval === 0) {
-      const event = dispatches[Math.floor(rng()*dispatches.length)];
-      dispatch = {...event, affected:applyDispatch(securities,event)};
+      const eligible=dispatches.filter(event=>securities.some(s=>s.activeListing!==false&&(event.codes?event.codes.includes(s.code):event.region?s.region===event.region:s.sector===event.sector)));
+      if(eligible.length){const event=eligible[Math.floor(rng()*eligible.length)];dispatch={...event,affected:applyDispatch(securities,event)};}
     }
     for (const s of securities) {
       if(rules)rules.safety(s);
