@@ -3,7 +3,7 @@ async function api(p,data){const r=await fetch(p,data===undefined?{}:{method:"PO
 function text(parent,t){const p=document.createElement("p");p.textContent=t;parent.append(p);}
 async function refresh(){const m=await api("/api/market");try{me=await api("/api/me");}catch{me=null;}
  $("auth").hidden=!!me;$("player").hidden=!me;$("admin").hidden=me?.role!=="admin";
- $("marketTitle").textContent="Market turn "+m.turn+" · Daily close midnight Central Time"+" · "+(m.controls.paused?"Clock paused":m.controls.halted?"Trading halted":"Trading open");
+ $("marketTitle").textContent="Market turn "+m.turn+" · "+(m.controls.halted?"Trading halted":"Trading open")+" · "+FMXClock.describe(m.clock,m.controls.paused);
  for(const id of ["code","controlCode","targets"]){const el=$(id),old=[...el.selectedOptions].map(o=>o.value);el.replaceChildren();for(const s of m.market.filter(s=>id!=="code"||s.activeListing!==false||(me?.account.holdings[s.code]||0)>0)){const o=document.createElement("option");o.value=s.code;o.textContent=s.code+" · "+s.name+(id==="code"&&s.activeListing===false?" (legacy — sell only)":"");o.selected=old.includes(s.code);el.append(o);}}
  $("quotes").replaceChildren();for(const s of m.market.filter(s=>s.activeListing!==false))text($("quotes"),s.code+" "+money(s.price)+(m.controls.suspended.includes(s.code)?" · suspended":""));
  $("news").replaceChildren();for(const n of [...m.news].reverse())text($("news"),"Turn "+n.turn+" · "+n.title+(n.detail?" — "+n.detail:""));

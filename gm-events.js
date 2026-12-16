@@ -61,7 +61,7 @@ const FMXGameMaster=(()=>{
       const changes=[];
       for(const s of securities.filter(s=>e.codes.includes(s.code))){
         const before=s.price,f=factor(e,rng);
-        s.price=Math.max(1,Math.round(before*f*100)/100);
+        s.price=Math.max(1,Math.min(1e9,Math.round(before*f*100)/100));
         changes.push({code:s.code,before,after:s.price});
       }
       e.steps++;e.lastTurn=turn;
@@ -76,7 +76,7 @@ const FMXGameMaster=(()=>{
     return securities.filter(s=>e.codes.includes(s.code)).map(s=>{
       const n=e.pattern==="shock"?1:e.duration,m=e.magnitude/100;
       const bounds=e.direction==="volatile"?[Math.pow(1-(e.pattern==="gradual"?m/n:m),n),Math.pow(1+(e.pattern==="gradual"?m/n:m),n)]:[Math.pow(factor(e),n),Math.pow(factor(e),n)];
-      return {code:s.code,current:s.price,low:Math.max(1,Math.round(s.price*bounds[0]*100)/100),high:Math.max(1,Math.round(s.price*bounds[1]*100)/100)};
+      return {code:s.code,current:s.price,low:Math.max(1,Math.min(1e9,Math.round(s.price*bounds[0]*100)/100)),high:Math.max(1,Math.min(1e9,Math.round(s.price*bounds[1]*100)/100))};
     });
   }
   return {key,read,write,create,cancel,apply,preview,validate};
