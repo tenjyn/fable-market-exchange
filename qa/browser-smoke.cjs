@@ -87,7 +87,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     await open("/admin.html");
     assert.equal(await page.locator("#gmTargets input").count(),100);
     await page.locator("#gmRegion").selectOption("Leviathan Waste");
-    assert.equal(await page.locator("#gmTargets input:checked").count(),5);
+    assert.equal(await page.locator("#gmTargets input:checked").count(),10);
     await page.locator("#gmNone").click();
     await page.locator("#gmTitle").fill("QA hidden market intervention");
     await page.locator("#gmDescription").fill("A fictional event for verification.");

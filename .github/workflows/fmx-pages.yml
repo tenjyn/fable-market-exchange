@@ -2,7 +2,7 @@ name: FMX public single-player demo
 on:
   workflow_dispatch:
   push:
-    branches: ["fmx/demo-v0.1"]
+    branches: ["main", "fmx/demo-v0.1"]
 permissions:
   contents: read
   pages: write
