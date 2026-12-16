@@ -25,3 +25,6 @@ Protected-main publication is gated by Node regression and browser acceptance. T
 
 ## v1.0 stable single-player release
 Original canonical map committed in bdd34b50 and checksum verified both in source and packaged Pages artifact (run 49880240692, successful). 68 regression tests and browser acceptance passed with the map present. Stable release requires this exact map and automatic hotspot rendering. No save schema changes, economic changes or additional gameplay systems. Public multiplayer remains a private pilot pending independent security and hosting validation.
+
+## v1.0 active-market consistency correction
+The composite and regional indices, charts, almanac, CSV reports, sample, directory, Atlas and new GM targets now use the 20 active securities. Index history is reconstructed from observed constituent closes wherever all 20 are available. Older incompatible aggregate index and goods rows are preserved in saves; unavailable comparable inventory and shipments are labeled not recorded. Retired securities remain available as legacy records and sell-only holdings, with existing contractual settlement and scheduled GM events preserved. No historical quote fabrication, cash reset, or alteration to the active lineup.

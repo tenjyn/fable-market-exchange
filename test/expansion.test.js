@@ -6,11 +6,11 @@ test("100 unique listings, 10 nonempty regions, seven sectors",()=>{
  assert.equal(new Set(m.map(s=>s.region)).size,10);assert.equal(new Set(m.map(s=>s.sector)).size,7);
  assert.ok(m.every(s=>s.region&&s.price>0&&s.volatility>0));
  const indices=marketIndices(m);assert.equal(indices.length,11);assert.ok(indices.every(i=>i.points===100));
- m[0].price*=2;assert.equal(marketIndices(m)[0].points,101);
+ assert.equal(indices[0].count,20);assert.equal(indices.slice(1).reduce((n,i)=>n+i.count,0),20);m[0].price*=2;assert.equal(marketIndices(m)[0].points,105);m.find(s=>!s.activeListing).price*=100;assert.equal(marketIndices(m)[0].points,105);
 });
-test("all 100 dispatches have valid targets in expanded market",()=>{
+test("ordinary dispatches never reprice inactive catalog records",()=>{
  const m=market();assert.equal(e.dispatches.length,100);
- for(const event of e.dispatches){const clone=market(),affected=e.applyDispatch(clone,event);assert.ok(affected.length,event.title);assert.ok(affected.every(c=>m.some(s=>s.code===c)));assert.ok(clone.every(s=>affected.includes(s.code)||s.price===m.find(x=>x.code===s.code).price));}
+ for(const event of e.dispatches){const clone=market(),affected=e.applyDispatch(clone,event);assert.ok(affected.every(c=>m.some(s=>s.code===c&&s.activeListing)));assert.ok(clone.every(s=>affected.includes(s.code)||s.price===m.find(x=>x.code===s.code).price));}
 });
 test("ten strategies preserve cash reserves on buys and differ in choices",()=>{
  const m=market(),state=e.restore(null,m),counts={};

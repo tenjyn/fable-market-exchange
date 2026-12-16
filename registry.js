@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  const money=n=>"₥"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}),pct=n=>(n>=0?"+":"")+n.toFixed(2)+"%";
  const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const link=(title,href)=>{const e=node("a",title);e.href=href;return e;};
- const entries=[...market.map(s=>({kind:"security",id:s.code,name:s.name,regions:[s.region],sectors:[s.sector],desc:s.desc,data:s})),...FMXEconomy.names.map(name=>{const st=FMXEconomy.strategies[name];return {kind:"institution",id:name,name,regions:st.regions,sectors:st.sectors,desc:st.label,data:st};})];
+ const entries=[...activeListings(market).map(s=>({kind:"security",id:s.code,name:s.name,regions:[s.region],sectors:[s.sector],desc:s.desc,data:s})),...FMXEconomy.names.map(name=>{const st=FMXEconomy.strategies[name];return {kind:"institution",id:name,name,regions:st.regions,sectors:st.sectors,desc:st.label,data:st};})];
  for(const [id,values] of [["registryRegion",market.map(s=>s.region)],["registrySector",market.map(s=>s.sector)]])for(const v of [...new Set(values)].sort()){const o=node("option",v);o.value=v;$(id).append(o);}
  function url(e){return "registry.html?"+e.kind+"="+encodeURIComponent(e.id);}
  function draw(){
@@ -17,15 +17,15 @@ document.addEventListener("DOMContentLoaded",()=>{
     list.append(a);
   }if(!filtered.length)list.append(node("p","No entries match these filters."));
  }
- const params=new URLSearchParams(location.search),selected=entries.find(e=>params.get(e.kind)===e.id);
+ const params=new URLSearchParams(location.search),legacy=market.find(s=>s.activeListing===false&&s.code===params.get('security')),selected=entries.find(e=>params.get(e.kind)===e.id)||(legacy?{kind:'security',id:legacy.code,name:legacy.name,regions:[legacy.region],sectors:[legacy.sector],desc:legacy.desc,data:legacy}:null);
  if(selected){const profile=$("registryProfile"),e=selected,s=e.data;profile.hidden=false;
-  profile.append(node("p",e.kind==="security"?"LISTED INSTRUMENT · "+e.id:"INSTITUTIONAL DOSSIER"),node("h2",e.name),node("p",e.desc));
+  profile.append(node("p",e.kind==="security"?(isActiveListing(e.id)?"LISTED INSTRUMENT · ":"LEGACY RECORD · ")+e.id:"INSTITUTIONAL DOSSIER"),node("h2",e.name),node("p",e.desc));
   const details=node("dl"),pair=(label,value)=>details.append(node("dt",label),node("dd",value));
   if(e.kind==="security"){
     const risk=s.volatility<=.03?"Lower":s.volatility<=.06?"Moderate":"Higher";
-    pair("Listing status",isActiveListing(s.code)?"Active":"Legacy — existing holdings may be sold only");pair("Regional market",s.region);pair("Sector",s.sector);pair("Current quote",money(s.price));pair("Daily change",s.history.length>1?pct((s.price/s.history.at(-2)-1)*100):"No prior close");pair("Catalog opening quote",money(s.basePrice));pair("Change from opening",pct((s.price/s.basePrice-1)*100));pair("Simulated volatility per turn",(s.volatility*100).toFixed(1)+"% · "+risk);pair("Supply / demand (baseline 100)",s.supply.toFixed(1)+" / "+s.demand.toFixed(1));const t=FMXRules.terms(s);pair("Instrument income",t.rate?(t.rate*100).toFixed(1)+"% of opening quote every 12 turns":"None");pair("Current periodic yield",t.rate?(t.rate*s.basePrice/s.price*100).toFixed(2)+"%":"None");if(t.term)pair("Next maturity turn",String((Math.floor(state.turn/t.term)+1)*t.term));pair("Recorded quote range",money(Math.min(...s.history))+" – "+money(Math.max(...s.history)));
+    pair("Listing status",isActiveListing(s.code)?"Active":"Legacy — existing holdings may be sold only");pair("Regional market",s.region);pair("Sector",s.sector);pair(isActiveListing(s.code)?"Current quote":"Liquidation reference",money(s.price));pair("Daily change",s.history.length>1?pct((s.price/s.history.at(-2)-1)*100):"No prior close");pair("Catalog opening quote",money(s.basePrice));pair("Change from opening",pct((s.price/s.basePrice-1)*100));pair("Simulated volatility per turn",(s.volatility*100).toFixed(1)+"% · "+risk);pair("Supply / demand (baseline 100)",s.supply.toFixed(1)+" / "+s.demand.toFixed(1));const t=FMXRules.terms(s);pair("Instrument income",t.rate?(t.rate*100).toFixed(1)+"% of opening quote every 12 turns":"None");pair("Current periodic yield",t.rate?(t.rate*s.basePrice/s.price*100).toFixed(2)+"%":"None");if(t.term)pair("Next maturity turn",String((Math.floor(state.turn/t.term)+1)*t.term));pair("Recorded quote range",money(Math.min(...s.history))+" – "+money(Math.max(...s.history)));
     profile.append(details);if(isActiveListing(s.code)||loadPortfolioData().portfolio[s.code]?.units>0)profile.append(link((isActiveListing(s.code)?"Trade ":"Sell legacy ")+s.code,"exchange.html?security="+encodeURIComponent(s.code)));else profile.append(node("p","Legacy instrument — not available for new purchases."));
-    const related=market.filter(other=>other.code!==s.code&&other.region===s.region).slice(0,6);profile.append(node("h3","Related regional listings"));
+    const related=activeListings(market).filter(other=>other.code!==s.code&&other.region===s.region).slice(0,6);profile.append(node("h3","Related regional listings"));
     const ul=node("ul");for(const other of related){const li=node("li");li.append(link(other.code+" · "+other.name,"registry.html?security="+encodeURIComponent(other.code)));ul.append(li);}profile.append(ul);
   }else{
     const p=state.profiles[e.id],value=FMXEconomy.equity(p,market);

@@ -1,7 +1,7 @@
 document.addEventListener("DOMContentLoaded",()=>{
   const $=id=>document.getElementById(id);
   const form=$("gmForm"),status=$("gmStatus"),ledger=$("gmLedger"),preview=$("gmPreviewResult");
-  const securities=loadMarketSecurities();
+  const securities=activeListings(loadMarketSecurities());
   const getTurn=()=>FMXEconomy.read(FMXSaveTxn.storage,loadMarketSecurities()).turn;
   const format=n=>"₥"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
   function element(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;}

@@ -5,7 +5,7 @@ const FMXGameMaster=(()=>{
   function validate(input,securities,currentTurn){
     const title=clean(input.title,120), description=clean(input.description,1500);
     if(!title||!description)throw Error("Enter a title and narrative description.");
-    const codes=[...new Set(Array.isArray(input.codes)?input.codes:[])].filter(c=>securities.some(s=>s.code===c));
+    const codes=[...new Set(Array.isArray(input.codes)?input.codes:[])].filter(c=>securities.some(s=>s.code===c&&s.activeListing!==false));
     if(!codes.length)throw Error("Select at least one security.");
     const direction=input.direction, pattern=input.pattern, visibility=input.visibility;
     if(!["up","down","volatile"].includes(direction)||!["shock","gradual","sustained"].includes(pattern)||!["public","hidden","delayed"].includes(visibility))throw Error("Invalid event options.");
