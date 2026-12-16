@@ -77,3 +77,6 @@ If remote map bytes fail the checksum, the release build warns and excludes the 
 Recruitment costs 10 Marks, maximum five workers per enterprise; each two workers add one output lot, payroll is 6 Marks per worker every 12 turns, unpaid wages accrue and block operation. Regional rates on positive workshop batch profit and cross-region inputs are provisional gameplay parameters, credited to regional treasury ledgers. They do not tax ordinary securities orders or autonomous NPC routes. No real-world taxation or employment is involved.
 
 Shared contract office offers addressed fixed-price security sales. Recipient acceptance atomically transfers cash and units, revalidating holdings, funds, expiry and emergency controls. Offers are non-escrow and may fail at settlement; either party can decline or cancel in its own role. Only counterparties see offers. No player contracts in offline mode.
+
+## Daily market schedule (v0.12)
+The shared account server closes once per Central calendar date at midnight, checks on startup and before requests, and polls every 30 seconds. The scheduled date commits with the full state. Missed days settle once upon resumption; manual test advances are separate and admin-only. The shared server remains private pending independent security review.
