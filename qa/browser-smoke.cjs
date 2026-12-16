@@ -33,6 +33,9 @@ const close = () => new Promise(resolve=>server.close(resolve));
     async function open(name){await page.goto(url+name);await page.waitForLoadState("load");}
     await open("/");
     assert.match(await page.locator("#dashboardSummary").innerText(),/1000\.00|1,000\.00/);
+    assert.equal(await page.locator("#quotesContent .ticker-group").first().locator(".ticker-item").count(),100);
+    const speed=await page.locator("#quotesContent").evaluate(el=>({width:el.firstElementChild.getBoundingClientRect().width,duration:el.getAnimations()[0].effect.getTiming().duration}));assert.ok(Math.abs(speed.width/(speed.duration/1000)-40)<.01);
+    await page.locator("#tickerPause").click();assert.equal(await page.locator("#tickerPause").innerText(),"Resume");await page.goto(url+"/portfolio.html");assert.equal(await page.locator("#tickerPause").innerText(),"Resume");await page.locator("#tickerPause").click();await open("/");
     await page.getByRole("link",{name:"Enter the exchange"}).click();
     await page.waitForLoadState("load");
     assert.equal(await page.locator("#productDropdown").inputValue(),"WHT");
@@ -167,6 +170,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     assert.match(await page.locator("#commercialDate").innerText(),/Trading Year 1/);
     assert.match(await page.locator("#historySummary").innerText(),/observations/);
     assert.match(await page.locator("#annualReports").innerText(),/Partial/);
+    for(const path of ["/registry.html","/atlas.html","/history.html","/bank.html","/campaign.html","/admin.html"]){await open(path);assert.equal(await page.locator("#newsTicker").count(),1);assert.equal(await page.locator("#quotesContent .ticker-group").first().locator(".ticker-item").count(),100);}
     await desktop.close();
     const mobile=await browser.newContext({locale:"en-US",viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     const small=await mobile.newPage();monitor(small);
@@ -184,6 +188,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     await small.goto(url+"/archive.html");
     assert.ok(await small.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile gazette overflow");
     await mobile.close();
+    const reduced=await browser.newContext({reducedMotion:"reduce",viewport:{width:390,height:844}}),rp=await reduced.newPage();monitor(rp);await rp.goto(url+"/index.html");assert.ok(await rp.locator("#tickerPause").isDisabled());assert.equal(await rp.locator("#quotesContent").evaluate(el=>el.getAnimations().length),0);assert.ok(await rp.locator("#quotesViewport").evaluate(el=>el.scrollWidth>el.clientWidth));await reduced.close();
     // Clock test uses a separate saved game and fixed Central dates.
     const daily=await browser.newContext();const p1=await daily.newPage(),p2=await daily.newPage();monitor(p1);monitor(p2);
     const before=new Date("2026-12-16T05:59:00Z"),after=new Date("2026-12-16T06:00:00Z");
