@@ -108,7 +108,7 @@ function loadMarketSecurities() {
     const saved = previous.find(s => s && s.code === sec.code);
     const price = Number.isFinite(saved?.price) && saved.price >= 0.01 ? saved.price : sec.price;
     const history = Array.isArray(saved?.history)
-      ? saved.history.filter(p => Number.isFinite(p) && p >= 0.01).slice(-89) : [];
+      ? saved.history.filter(p => Number.isFinite(p) && p >= 0.01).slice(-1440) : [];
     if (!history.length || history[history.length - 1] !== price) history.push(price);
     const item={ ...sec, basePrice: sec.price, price, history }; return typeof FMXRules==='undefined'?item:FMXRules.restore(item,saved);
   });

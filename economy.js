@@ -159,7 +159,7 @@ const FMXEconomy = (() => {
     }
     for (const s of securities) {
       s.history.push(s.price);
-      if(s.history.length>90) s.history.shift();
+      if(s.history.length>1441) s.history.shift();
     }
     return {name,target:target.code,action,qty,price,dispatch};
   }
