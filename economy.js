@@ -183,7 +183,7 @@ const FMXEconomy = (() => {
       const drift = (rng()*2-1)*s.volatility*cfg.vol;
       const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
       // At most 0.5 percentage points of additional daily pressure, inside mean-reverting valuation safeguards.
-      const scarce=after[s.code],scarcity=scarce?.issued?.valueOf()?Math.max(0,1-2*scarce.available/scarce.issued)*.005:0;
+      const scarce=after[s.code],scarcity=scarce?.issued?Math.max(0,1-2*scarce.available/scarce.issued)*.005:0;
       s.price = rules?rules.stabilize(s,drift+pressure+scarcity+rules.fundamentals(s,rng)):Math.max(1,money(s.price*(1+drift+pressure)));
     }
     let dispatch = null;

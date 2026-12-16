@@ -185,14 +185,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function trade(type) {try{await FMXSaveTxn.run(()=>executeTrade(type));}catch(e){document.getElementById('tradeStatus').textContent=e.message;document.getElementById('buyButton').disabled=true;document.getElementById('sellButton').disabled=true;}}
     function executeTrade(type) {
-      if(FMXEconomy.read(FMXSaveTxn.storage,securities).turn!==economy.turn){location.reload();return;}
+      const currentEconomy=FMXEconomy.read(FMXSaveTxn.storage,securities);if(currentEconomy.turn!==economy.turn){location.reload();return;}
       if (!selected) return alert("Select a security.");
       const qty = Number(tradeQtyInput.value);
       const status = document.getElementById("tradeStatus");
       if (!Number.isSafeInteger(qty) || qty <= 0) { status.textContent = "Enter a positive whole quantity."; return; }
       if(type==="buy"&&!isActiveListing(selected.code)){status.textContent="Legacy security: existing holdings may be sold only.";return;}
-      if(type==="buy"&&qty>stock()[selected.code].available){status.textContent="Insufficient exchange stock.";return;}
-      FMXEconomy.ensureSupply(economy,securities,[portfolio]);
+      const migrated=FMXEconomy.ensureSupply(currentEconomy,securities,[portfolio]);if(type==="buy"&&qty>FMXEconomy.supply(currentEconomy,securities,[portfolio])[selected.code].available){status.textContent="Insufficient exchange stock.";return;}
       if(FMXRules.blocked(control(),selected.code)){status.textContent='Trading suspended.';return;}
       const total = Math.round(qty * selected.price * 100) / 100;
       if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
@@ -217,7 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       status.textContent = type === "buy" ? "Insufficient marks." : "Insufficient units."; return;
     }
-    if(isActiveListing(selected.code))FMXRules.pressure(selected,qty,type);storeSecurities();FMXEconomy.write(FMXSaveTxn.storage,economy);
+    if(isActiveListing(selected.code))FMXRules.pressure(selected,qty,type);storeSecurities();if(migrated)FMXEconomy.write(FMXSaveTxn.storage,currentEconomy);
     status.textContent = `${type === "buy" ? "Bought" : "Sold"} ${qty} ${key} for ${formatMarks(total)}.`;
     updatePortfolio();
     renderRecentTrades();

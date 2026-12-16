@@ -31,3 +31,6 @@ The composite and regional indices, charts, almanac, CSV reports, sample, direct
 
 ## Market dashboard refinement
 Removed the obsolete Civic Report link and duplicate welcome/feature sections from the main page. Primary navigation prioritizes market activity; secondary tools are grouped under More. The dashboard emphasizes the active composite, breadth, historical chart and full quote board, with a small account-value and largest-positions panel. No pricing, save schema or gameplay changes in this refinement.
+
+## Finite supply
+Adds fixed active issuance totaling 23,100 units; all account and NPC orders use derived exchange inventory. Existing saves migrate without confiscation; old over-cap positions cause only a one-time issue increase. Bond redemption restores circulation, existing contracts conserve ownership, and manufacturing remains independent. No changes to composite weighting, asset catalog or canonical map.
