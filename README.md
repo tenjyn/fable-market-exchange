@@ -72,3 +72,6 @@ If remote map bytes fail the checksum, the release build warns and excludes the 
 
 ## v0.10
 100 provisional securities, existing quotes/holdings migrated by code. The Commercial Almanac retains up to 1,441 observed closes, tracks a 144-turn exchange year and exports annual CSV reports, marking partial coverage. Calendar names are proposed FMX conventions, not Fable civil canon. Authenticated campaign uses server-validated operations, one administrator-controlled global difficulty, per-user enterprise ownership and claims, and shared institutional reserves. Local saves are not uploaded to the account service. The server remains a private pilot until independent review.
+
+## v0.11 workforce and fiscal rules
+Recruitment costs 10 Marks, maximum five workers per enterprise; each two workers add one output lot, payroll is 6 Marks per worker every 12 turns, unpaid wages accrue and block operation. Regional rates on positive workshop batch profit and cross-region inputs are provisional gameplay parameters, credited to regional treasury ledgers. They do not tax ordinary securities orders or autonomous NPC routes. No real-world taxation or employment is involved.

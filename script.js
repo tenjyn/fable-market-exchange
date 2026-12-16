@@ -340,6 +340,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const account={cash:marks,holdings:portfolio,lastIncomeTurn:incomeTurn};
       for(const r of FMXRules.settle(account,securities,economy.turn))tradeHistory.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));
       const charge=FMXCommerce.interest({bank},economy.turn);if(charge)tradeHistory.push('[Turn '+economy.turn+'] Loan interest '+formatMarks(charge));
+      const wages=FMXCommerce.payroll(economy.commerce.campaign,account,economy.turn);if(wages)tradeHistory.push('[Turn '+economy.turn+'] Payroll '+formatMarks(wages));
       marks=account.cash;incomeTurn=account.lastIncomeTurn;savePortfolio();renderRecentTrades();
       for(const p of Object.values(npcProfiles).filter(p=>p.status!=='inactive'))for(const r of FMXRules.settle(p,securities,economy.turn)){p.history.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));p.history=p.history.slice(-50);}
       FMXRules.roll(securities,economy.turn);
