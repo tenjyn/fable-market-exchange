@@ -50,7 +50,7 @@ const FMXCommerce=(()=>{
  function restore(m,raw){const goods={};for(const s of m.filter(x=>["Grain","Mining","Commerce","Magical","Infrastructure"].includes(x.sector))){const v=raw?.goods?.[s.code];goods[s.code]={inventory:Number.isFinite(v?.inventory)?Math.max(0,Math.min(10000,v.inventory)):100,production:baseline(s.code).production,consumption:baseline(s.code).consumption};}return {goods,treasury:fiscal(raw?.treasury),campaign:localCampaign(raw?.campaign),shipments:Array.isArray(raw?.shipments)?raw.shipments.slice(-30):[],routeState:Object.fromEntries(routes.map(r=>[r.id,raw?.routeState?.[r.id]===false?false:true]))};}
  function step(state,m,rng=Math.random){
   const activeCodes=new Set(m.filter(s=>s.activeListing!==false).map(s=>s.code));for(const [code,g] of Object.entries(state.goods)){if(!activeCodes.has(code))continue;const adjust=Math.max(-4,Math.min(4,(100-g.inventory)/20));const production=g.production?Math.max(0,g.production+adjust):0;const consumption=Math.max(0,g.consumption-(g.production?0:adjust));g.inventory=Math.min(10000,Math.max(0,g.inventory+Math.round(production*(.9+.2*rng()))-Math.round(consumption*(.9+.2*rng()))));}
-  state.manufacturing=manufacturing(state.goods);
+  state.manufacturing=manufacturing(Object.fromEntries(Object.entries(state.goods).filter(([code])=>activeCodes.has(code))));
   ship(state,m);
   for(const s of m){const g=state.goods[s.code];if(!g||s.activeListing===false)continue;s.supply=Math.max(25,Math.min(250,g.inventory));s.demand=Math.max(25,Math.min(250,(s.demand||100)*.85+15));}
  }

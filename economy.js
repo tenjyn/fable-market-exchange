@@ -146,7 +146,7 @@ const FMXEconomy = (() => {
     const {target,action}=order;
     const price=target.price;
     const qty=trade(p,target,action,order.qty);
-    if(rules&&qty)rules.pressure(target,qty,action);
+    if(rules&&qty&&target.activeListing!==false)rules.pressure(target,qty,action);
     for(const s of securities) {
       if(s.activeListing===false)continue; // preserve legacy liquidation reference; no active market repricing
       const drift = (rng()*2-1)*s.volatility*cfg.vol;
