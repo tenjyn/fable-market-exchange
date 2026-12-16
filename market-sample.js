@@ -14,7 +14,7 @@ const FMXSample=(()=>{
   const result=economy.turn(state,market,rng);if(result.dispatch)news.push('[Day '+t+'] [DISPATCH] '+result.dispatch.title+'. '+result.dispatch.detail);
   for(const r of rules.settle(a,market,t)){tradeHistory.push("[Day "+t+"] "+r.type+" "+r.code+" ₥"+r.amount.toFixed(2));if(!a.holdings[r.code])delete costs[r.code];}
   for(const p of Object.values(state.profiles))rules.settle(p,market,t);
-  rules.roll(market,t);for(const s of market)s.history[s.history.length-1]=s.price;
+  rules.roll(market,t);for(const s of market){rules.safety(s);s.history[s.history.length-1]=s.price;}
   if(t%9===0){const held=market.filter(s=>a.holdings[s.code]);if(held.length&&rng()<.55)trade(held[Math.floor(rng()*held.length)],"sell",1);const candidates=market.filter(s=>s.activeListing!==false&&s.price<=a.cash*.55&&s.price>=5);if(candidates.length)trade(candidates[Math.floor(rng()*candidates.length)],"buy",1);}
   analytics.record(a,market,t);commerce.closeHistory(state,market,lib.marketIndices);
  }

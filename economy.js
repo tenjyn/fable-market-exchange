@@ -150,7 +150,7 @@ const FMXEconomy = (() => {
     for(const s of securities) {
       const drift = (rng()*2-1)*s.volatility*cfg.vol;
       const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
-      s.price = Math.max(1,money(s.price*(1+drift+pressure+(rules?rules.fundamentals(s,rng):0))));
+      s.price = rules?rules.stabilize(s,drift+pressure+rules.fundamentals(s,rng)):Math.max(1,money(s.price*(1+drift+pressure)));
     }
     let dispatch = null;
     if (state.turn % cfg.interval === 0) {
@@ -158,6 +158,7 @@ const FMXEconomy = (() => {
       dispatch = {...event, affected:applyDispatch(securities,event)};
     }
     for (const s of securities) {
+      if(rules)rules.safety(s);
       s.history.push(s.price);
       if(s.history.length>1441) s.history.shift();
     }

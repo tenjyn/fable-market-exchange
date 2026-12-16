@@ -22,7 +22,7 @@ const FMXLocalDaily=(()=>{
   const interest=FMXCommerce.interest(account,turn),wages=FMXCommerce.payroll(state.commerce.campaign,account,turn);
   if(interest)history.push("[Turn "+turn+"] Loan interest "+money(interest));if(wages)history.push("[Turn "+turn+"] Payroll "+money(wages));
   for(const p of Object.values(state.profiles).filter(p=>p.status!=="inactive"))for(const x of FMXRules.settle(p,market,turn)){p.history.push("[Turn "+turn+"] "+x.type+" "+x.code+" "+money(x.amount));p.history=p.history.slice(-50);}
-  FMXRules.roll(market,turn);for(const x of market)x.history[x.history.length-1]=x.price;
+  FMXRules.roll(market,turn);for(const x of market){FMXRules.safety(x);x.history[x.history.length-1]=x.price;}
   if(r.qty){const msg="🏦 "+r.name+" "+(r.action==="buy"?"buys":"sells")+" "+r.qty+" units of "+r.target+" at "+money(r.price),entry="[Turn "+turn+"] "+msg;state.profiles[r.name].history.push(entry);state.profiles[r.name].history=state.profiles[r.name].history.slice(-50);trades.push(entry);news.push(entry);}
   if(r.dispatch)news.push("[Turn "+turn+"] "+(r.dispatch.factor>1?"💥":"📉")+" [DISPATCH] "+r.dispatch.title+". "+r.dispatch.detail+" Affected: "+r.dispatch.affected.join(", ")+".");
   for(const a of intervention.announcements)news.push("[Turn "+turn+"] "+a);
