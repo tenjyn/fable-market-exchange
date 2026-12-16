@@ -22,36 +22,11 @@
   </header>
 
   <main>
-    <p class="demo-notice">FMX v0.9 • Fictional market simulation • No real money • One active trading tab recommended</p>
-    <section id="summary">
-      <h2>Overview</h2>
-      <p>Available cash: <span id="cashValue"></span></p>
-      <p>Total account value (cash + holdings): <span id="totalValue">Loading...</span></p>
-      <p>Unrealized Profit/Loss: <span id="totalPL">Loading...</span></p>
-    </section>
-
-    <section id="holdings">
-      <h2>Current Holdings</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Code</th>
-            <th>Name</th>
-            <th>Units</th>
-            <th>Price</th>
-            <th>Value</th>
-            <th>P/L</th>
-          </tr>
-        </thead>
-        <tbody id="holdingsTable"></tbody>
-      </table>
-    </section>
-
-    <section id="allocation">
-      <h2>Asset Allocation</h2>
-      <canvas id="allocationChart"></canvas>
-    </section>
-
+    <p class="demo-notice">FMX v0.13 • Fictional market simulation • No real money • Daily close at midnight Central Time</p><div id="sampleBanner"></div>
+    <section id="summary" class="market-kpis" aria-label="Portfolio overview"><div><span>Net account value</span><strong id="totalValue">—</strong></div><div><span>Available cash</span><strong id="cashValue">—</strong></div><div><span>Holdings value</span><strong id="holdingsValue">—</strong></div><div><span>Unrealized P/L</span><strong id="totalPL">—</strong></div><div><span>Today's holding movement</span><strong id="dayPL">—</strong></div><div><span>Net bank claims / debt</span><strong id="netClaims">—</strong></div></section>
+    <section class="market-chart-panel"><div class="panel-heading"><h2>Historical performance</h2><span id="chartAsOf" class="muted"></span></div><div class="quote-controls"><label>Chart series <select id="chartSeries"></select></label><fieldset class="chart-ranges"><legend>Time range</legend><button type="button" data-days="7">7D</button><button type="button" data-days="30">30D</button><button type="button" data-days="90">90D</button><button type="button" data-days="365">365D</button><button type="button" data-days="1000">1000D</button><button type="button" data-days="0">All</button></fieldset></div><div id="chartHeadline" class="chart-headline"></div><svg id="marketChart" viewBox="0 0 720 270" role="img" aria-label="Historical daily closing line chart"></svg><div id="chartReadout" class="chart-readout" aria-live="polite"></div><label class="chart-scrub">Inspect historical close <input id="chartCursor" type="range" min="0" max="0" value="0"></label><p class="muted" id="chartCoverage"></p></section>
+    <section id="holdings"><div class="panel-heading"><h2>Current holdings</h2><label>Sort <select id="holdingSort"><option value="value">Position value ↓</option><option value="code">Ticker</option><option value="gain">P/L ↓</option><option value="loss">P/L ↑</option><option value="daily">Daily change ↓</option></select></label></div><p class="muted">Today's holding movement uses current units × daily price change, excluding transactions and income.</p><div class="table-wrap"><table class="quote-table"><thead><tr><th>Security</th><th>Units</th><th>Last close</th><th>Day %</th><th>Avg. cost</th><th>Value</th><th>Unrealized P/L</th><th>Return</th><th>30-day trend</th><th>Action</th></tr></thead><tbody id="holdingsTable"></tbody></table></div></section>
+    <section id="allocation"><h2>Gross asset allocation</h2><div class="allocation-layout"><svg id="allocationChart" viewBox="0 0 240 240" role="img" aria-label="Cash and holding allocation"></svg><div id="allocationLegend"></div></div><p class="muted">Cash and securities only; liabilities and other claims are excluded from allocation.</p></section>
     <section id="history">
       <h2>Trade History</h2>
       <ul id="tradeHistory"></ul>
@@ -60,7 +35,7 @@
 
   <script src="market-rules.js"></script><script src="commerce.js"></script><script src="securities.js"></script>
   <script src="storage.js"></script>
-  <script src="portfolio.js"></script>
+  
   <script src="news-ticker.js"></script>
-<script src="economy.js"></script><script src="gm-events.js"></script><script src="daily-clock.js"></script><script src="local-daily.js"></script></body>
+<script src="economy.js"></script><script src="gm-events.js"></script><script src="daily-clock.js"></script><script src="market-analytics.js"></script><script src="market-sample.js"></script><script src="market-views.js"></script><script src="portfolio.js"></script><script src="local-daily.js"></script></body>
 </html>

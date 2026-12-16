@@ -18,6 +18,7 @@ function loadPortfolioData() {
       marks: Number.isFinite(saved.marks) && saved.marks >= 0 ? saved.marks : 1000,
       portfolio,
       tradeHistory: saved.tradeHistory || [],
+      ...(Array.isArray(saved.equityHistory)?{equityHistory:saved.equityHistory.slice(-1441)}:{}),
       ...(saved.bank&&typeof saved.bank==='object'?{bank:saved.bank}:{}),
       ...(Number.isSafeInteger(saved.lastIncomeTurn)?{lastIncomeTurn:saved.lastIncomeTurn}:{})
     };
@@ -32,6 +33,7 @@ function loadPortfolioData() {
 
 function savePortfolioData(data) {
   if(typeof window!=="undefined"&&window.FMXShared)throw Error("Use server-authorized trading.");
+  if(!Array.isArray(data.equityHistory)){const prior=loadPortfolioData().equityHistory;if(Array.isArray(prior))data.equityHistory=prior;}
   localStorage.setItem("fablePortfolio", JSON.stringify(data));
   cachedData = data;
 }

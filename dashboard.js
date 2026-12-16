@@ -1,39 +1,7 @@
-// dashboard.js — simple portfolio summary on dashboard page
-
-document.addEventListener('DOMContentLoaded', () => {
-  const summary = document.getElementById('dashboardSummary');
-  if (!summary) return;
-
-  try {
-    const { marks, portfolio, bank } = loadPortfolioData();
-    const codes = Object.keys(portfolio);
-    const holdings = codes.length ? codes.join(', ') : 'none yet';
-    const fragment = document.createDocumentFragment();
-
-    const fundsP = document.createElement('p');
-    fundsP.textContent = 'Available Funds: ';
-    const marksStrong = document.createElement('strong');
-    marksStrong.textContent = `₥${marks.toFixed(2)}`;
-    fundsP.appendChild(marksStrong);
-
-    const holdingsP = document.createElement('p');
-    holdingsP.textContent = 'Current Holdings: ';
-    const holdingsEm = document.createElement('em');
-    holdingsEm.textContent = holdings;
-    holdingsP.appendChild(holdingsEm);
-
-    fragment.append(fundsP, holdingsP);
-    if (typeof loadMarketSecurities === 'function') {
-      const market = loadMarketSecurities();
-      const value = market.reduce((sum, sec) => sum + (portfolio[sec.code]?.units || 0) * sec.price, marks);
-      const equity = document.createElement('p');
-      equity.textContent = `Total account value: ₥${(value-(bank?.debt||0)+(window.FMXShared?window.FMXShared.portfolio.campaignClaims||0:typeof FMXCommerce!=='undefined'?FMXCommerce.readClaims(localStorage):0)).toFixed(2)}`;
-      fragment.append(equity);
-    }
-
-    summary.textContent = '';
-    summary.appendChild(fragment);
-  } catch (e) {
-    summary.textContent = 'Unable to load portfolio data.';
-  }
-});
+document.addEventListener("DOMContentLoaded",()=>{const v=FMXViews,c=v.context(),{$,a,fmt,pct,tone,node,td}=v;v.banner(c);const hs=a.holdings(c.account,c.market),equity=a.equity(c.account,c.market,c.account.campaignClaims),moves=c.market.map(s=>({...s,day:a.change(s)})),known=moves.filter(s=>s.day),up=known.filter(s=>s.day.pct>0).length,down=known.filter(s=>s.day.pct<0).length;
+ const cards=[["Net account value",fmt(equity)],["Available funds",fmt(c.account.marks)],["Securities held",String(hs.length)],["FMX Composite",v.num(marketIndices(c.market)[0].points)],["Advancers / decliners",known.length?up+" / "+down:"—"],["Market day",String(c.state.turn)]];
+ for(const [label,value] of cards){const box=node("div");box.append(node("span",label),node("strong",value));$("dashboardSummary").append(box);}
+ v.chart(c);const m=$("marketMovers");for(const [label,list] of [["Top gainers",known.filter(s=>s.day.pct>0).sort((a,b)=>b.day.pct-a.day.pct).slice(0,5)],["Top decliners",known.filter(s=>s.day.pct<0).sort((a,b)=>a.day.pct-b.day.pct).slice(0,5)]]){const box=node("div",undefined,"mover-list");box.append(node("h3",label));if(!list.length)box.append(node("p","No comparable moves yet."));for(const s of list){const row=node("div",undefined,"mover-row");row.append(v.quoteName(s),node("strong",fmt(s.price)),node("span",pct(s.day.pct),tone(s.day.pct)),v.action(s,c));box.append(row);}m.append(box);}
+ for(const name of [...new Set(c.market.map(s=>s.region))].sort()){const o=node("option",name);o.value=name;$("quoteRegion").append(o);}
+ function draw(){const q=$("quoteSearch").value.trim().toLowerCase(),r=$("quoteRegion").value,sort=$("quoteSort").value,rows=moves.filter(s=>(!r||s.region===r)&&(!q||(s.code+" "+s.name+" "+s.region).toLowerCase().includes(q)));const cmp={code:(x,y)=>x.code.localeCompare(y.code),"price-desc":(x,y)=>y.price-x.price,"price-asc":(x,y)=>x.price-y.price,gain:(x,y)=>(y.day?.pct??-Infinity)-(x.day?.pct??-Infinity),loss:(x,y)=>(x.day?.pct??Infinity)-(y.day?.pct??Infinity)};rows.sort(cmp[sort]);$("quoteCount").textContent=rows.length+" of "+moves.length+" listings";$("quoteRows").replaceChildren();for(const s of rows){const row=node("tr");td(row,v.quoteName(s));td(row,fmt(s.price),"quote-price");td(row,s.day?(s.day.amount>0?"+":"")+fmt(s.day.amount):"—",tone(s.day?.amount));td(row,pct(s.day?.pct),tone(s.day?.pct));td(row,v.spark(s));td(row,v.action(s,c));$("quoteRows").append(row);}}
+ $("quoteSearch").oninput=draw;$("quoteRegion").onchange=draw;$("quoteSort").onchange=draw;draw();});
