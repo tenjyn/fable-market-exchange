@@ -21,8 +21,18 @@ jobs:
       - name: Retrieve checksum-pinned canonical map
         run: |
           mkdir -p assets
-          if [ ! -f assets/arman-map.webp ]; then curl --fail --location --retry 2 --max-time 60 "https://fromthesablesociety.wordpress.com/wp-content/uploads/2026/12/arman-society.webp" -o assets/arman-map.webp; fi
-          echo "8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579  assets/arman-map.webp" | sha256sum -c -
+          expected=8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579
+          if [ -f assets/arman-map.webp ]; then
+            echo "$expected  assets/arman-map.webp" | sha256sum -c -
+          else
+            for url in "https://fromthesablesociety.files.wordpress.com/2026/12/arman-society.webp" "https://fromthesablesociety.wordpress.com/wp-content/uploads/2026/12/arman-society.webp?download=1"; do
+              if curl --fail --location --retry 1 --max-time 30 "$url" -o /tmp/fmx-map-candidate.webp && echo "$expected  /tmp/fmx-map-candidate.webp" | sha256sum -c -; then
+                cp /tmp/fmx-map-candidate.webp assets/arman-map.webp
+                break
+              fi
+            done
+            if [ ! -f assets/arman-map.webp ]; then echo "::warning::Canonical bytes unavailable; map upload remains required. No unverified map will be included."; fi
+          fi
       - run: npm ci
       - run: npm test
       - run: npm install --no-save --package-lock=false playwright

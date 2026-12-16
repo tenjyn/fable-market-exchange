@@ -14,3 +14,5 @@ Update: subsequent run 49677835446 completed build and artifact upload and enter
 
 ## v0.9 release path
 The Sable Society media item 292 matches the canonical source dimensions and byte size. The build retrieves its original URL and requires the established SHA-256 before testing the full map and packaging it. A separate FMX-playable-static-demo artifact is generated ahead of publication. Pages environment approval remains a repository owner action; do not bypass it.
+
+The original WordPress upload URL returned different bytes (610.8 KiB) and failed checksum verification. Alternative original-file URLs are attempted but accepted only on exact hash match. If unavailable, build a clearly map-optional release and use the recovered original via Atlas upload; never package a mismatched image. A committed map with a wrong hash still fails the build.
