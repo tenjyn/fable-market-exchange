@@ -1,12 +1,12 @@
 const test=require("node:test"),assert=require("node:assert/strict");
 const {SECURITIES,marketIndices}=require("../securities.js"),e=require("../economy.js");
 const market=()=>SECURITIES.map(s=>({...s,basePrice:s.price,history:[s.price]}));
-test("50 unique listings, 10 nonempty regions, seven sectors",()=>{
- const m=market();assert.equal(m.length,50);assert.equal(new Set(m.map(s=>s.code)).size,50);
+test("100 unique listings, 10 nonempty regions, seven sectors",()=>{
+ const m=market();assert.equal(m.length,100);assert.equal(new Set(m.map(s=>s.code)).size,100);
  assert.equal(new Set(m.map(s=>s.region)).size,10);assert.equal(new Set(m.map(s=>s.sector)).size,7);
  assert.ok(m.every(s=>s.region&&s.price>0&&s.volatility>0));
  const indices=marketIndices(m);assert.equal(indices.length,11);assert.ok(indices.every(i=>i.points===100));
- m[0].price*=2;assert.equal(marketIndices(m)[0].points,102);
+ m[0].price*=2;assert.equal(marketIndices(m)[0].points,101);
 });
 test("all 100 dispatches have valid targets in expanded market",()=>{
  const m=market();assert.equal(e.dispatches.length,100);

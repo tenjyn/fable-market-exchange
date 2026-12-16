@@ -23,7 +23,7 @@ test('saved quotes and history survive navigation', () => {
 });
 test('corrupt market data safely falls back', () => {
   const ctx = context({securitiesData:'{bad'});
-  assert.equal(vm.runInContext('loadMarketSecurities().length',ctx),50);
+  assert.equal(vm.runInContext('loadMarketSecurities().length',ctx),100);
   assert.equal(vm.runInContext('loadMarketSecurities()[0].price',ctx),120);
 });
 test('exchange includes required controls and no CDN dependency', () => {

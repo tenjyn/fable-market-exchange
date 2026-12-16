@@ -19,6 +19,8 @@ function createServer({file,origin,adminPassword,adminName="director",allowInsec
  let state;
  if(fs.existsSync(file)){state=JSON.parse(fs.readFileSync(file,"utf8"));if(state.version!==1)throw Error("Unsupported account state version.");}
  else{if(!passwordOK(adminPassword))throw Error("Set FMX_ADMIN_PASSWORD to a unique password of at least 12 characters for initial setup.");const market=SECURITIES.map(s=>rules.restore({...s,basePrice:s.price,history:[s.price]},null));state={version:1,users:[makeUser(adminName,adminPassword,"admin")],market,economy:economy.restore(null,market),controls:{paused:false,halted:false,suspended:[],audit:[]},gm:{events:[],serial:0},news:[]};persist(state);}
+ // Add new catalog instruments without replacing existing quotes or portfolios.
+ state.market=SECURITIES.map(sec=>{const prior=state.market.find(s=>s.code===sec.code);return prior?{...sec,...prior}:rules.restore({...sec,basePrice:sec.price,history:[sec.price]},null);});
  state.economy=economy.restore(state.economy,state.market);
  for(const u of state.users){u.account.bank=commerce.bank(u.account.bank);u.account.costs=u.account.costs||{};}
  const dummy=makeUser("dummy",random(),"player");
