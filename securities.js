@@ -104,7 +104,8 @@ const SECURITIES = [
 // Initial curated player-facing market. Retired listings remain priced for legacy holdings and economic history.
 const ACTIVE_CODES=Object.freeze(["WHT","CWM","CWT","CWC","HMP","LWI","QLI","QLT","ALC","QIG","QIA","HWT","OBL","BRK","SPC","EGS","FGR","FGC","SST","HWC"]);
 const isActiveListing=code=>ACTIVE_CODES.includes(code);
-for(const s of SECURITIES)s.activeListing=isActiveListing(s.code);
+const ISSUE_LIMITS=Object.freeze({"WHT":2000,"CWM":1500,"CWT":1500,"CWC":1200,"HMP":1800,"LWI":600,"QLI":900,"QLT":1000,"ALC":500,"QIG":800,"QIA":400,"HWT":1200,"OBL":1500,"BRK":1200,"SPC":1000,"EGS":800,"FGR":2000,"FGC":1400,"SST":600,"HWC":1200});
+for(const s of SECURITIES){s.activeListing=isActiveListing(s.code);if(s.activeListing)s.issuedUnits=ISSUE_LIMITS[s.code];}
 function activeListings(market){return market.filter(s=>isActiveListing(s.code));}
 function tradingListings(market,holdings={}){return market.filter(s=>isActiveListing(s.code)||(typeof holdings[s.code]==="number"?holdings[s.code]:holdings[s.code]?.units)>0);}
 /** Restore validated quotes and actual simulated closing history. */
@@ -149,4 +150,4 @@ function activeMarketHistory(state,market){
   }
   return out;
 }
-if(typeof module!=="undefined")module.exports={SECURITIES,marketIndices,ACTIVE_CODES,isActiveListing,activeListings,tradingListings,activeMarketHistory,FMX_INDEX_BASIS};
+if(typeof module!=="undefined")module.exports={SECURITIES,marketIndices,ACTIVE_CODES,isActiveListing,activeListings,tradingListings,activeMarketHistory,FMX_INDEX_BASIS,ISSUE_LIMITS};

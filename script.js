@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const securities = loadMarketSecurities();
     const economy = FMXEconomy.read(FMXSaveTxn.storage,securities);
     const npcProfiles = economy.profiles;
+    const stock=()=>FMXEconomy.supply(economy,securities,[portfolio]);
     function storeSecurities() {
       FMXSaveTxn.storage.setItem("securitiesData", JSON.stringify(securities));
     }
@@ -184,12 +185,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function trade(type) {try{await FMXSaveTxn.run(()=>executeTrade(type));}catch(e){document.getElementById('tradeStatus').textContent=e.message;document.getElementById('buyButton').disabled=true;document.getElementById('sellButton').disabled=true;}}
     function executeTrade(type) {
-      if(FMXEconomy.read(FMXSaveTxn.storage,securities).turn!==economy.turn){location.reload();return;}
+      const currentEconomy=FMXEconomy.read(FMXSaveTxn.storage,securities);if(currentEconomy.turn!==economy.turn){location.reload();return;}
       if (!selected) return alert("Select a security.");
       const qty = Number(tradeQtyInput.value);
       const status = document.getElementById("tradeStatus");
       if (!Number.isSafeInteger(qty) || qty <= 0) { status.textContent = "Enter a positive whole quantity."; return; }
       if(type==="buy"&&!isActiveListing(selected.code)){status.textContent="Legacy security: existing holdings may be sold only.";return;}
+      const migrated=FMXEconomy.ensureSupply(currentEconomy,securities,[portfolio]);if(type==="buy"&&qty>FMXEconomy.supply(currentEconomy,securities,[portfolio])[selected.code].available){status.textContent="Insufficient exchange stock.";return;}
       if(FMXRules.blocked(control(),selected.code)){status.textContent='Trading suspended.';return;}
       const total = Math.round(qty * selected.price * 100) / 100;
       if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
@@ -214,7 +216,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       status.textContent = type === "buy" ? "Insufficient marks." : "Insufficient units."; return;
     }
-    FMXRules.pressure(selected,qty,type);storeSecurities();
+    if(isActiveListing(selected.code))FMXRules.pressure(selected,qty,type);storeSecurities();if(migrated)FMXEconomy.write(FMXSaveTxn.storage,currentEconomy);
     status.textContent = `${type === "buy" ? "Bought" : "Sold"} ${qty} ${key} for ${formatMarks(total)}.`;
     updatePortfolio();
     renderRecentTrades();
@@ -325,8 +327,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const owned = portfolio[selected.code]?.units || 0;
       const total = valid ? Math.round(qty*selected.price*100)/100 : 0;
       const cost = document.getElementById("orderEstimate");
-      cost.textContent = valid ? "Order value: "+formatMarks(total)+" · Owned: "+owned : "Enter a positive whole quantity.";
-      document.getElementById("buyButton").disabled = !isActiveListing(selected.code) || FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks;
+      const supply=stock()[selected.code];document.getElementById("securityStock").textContent=supply?supply.available.toLocaleString()+" of "+supply.issued.toLocaleString()+" issued units available"+(supply.available===0?" — sold out":""):"Legacy position — sell only";
+      cost.textContent = valid ? "Order value: "+formatMarks(total)+" · Owned: "+owned+(supply&&qty>supply.available?" · Buy quantity exceeds available stock":"") : "Enter a positive whole quantity.";
+      document.getElementById("buyButton").disabled = !isActiveListing(selected.code) || FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks || qty>(supply?.available??0);
       document.getElementById("sellButton").disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned;
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
       document.getElementById("emergencyStatus").textContent=control().paused?"Market clock paused":FMXRules.blocked(control(),selected.code)?"Trading suspended":"Trading open";

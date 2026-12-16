@@ -69,6 +69,7 @@ const FMXEconomy = (() => {
     if(commerce)state.commerce=commerce.restore(securities,raw?.commerce);
     state.history=commerce?commerce.restoreHistory(raw?.history):[];
     if(raw?.dailyClock)state.dailyClock=raw.dailyClock;
+    if(raw?.issueCaps)state.issueCaps={...raw.issueCaps};
     state.turn = Number.isSafeInteger(raw?.turn) && raw.turn >= 0 && raw.turn < Number.MAX_SAFE_INTEGER - 1 ? raw.turn : 0;
     for (const name of names) {
       const old = raw?.profiles?.[name];
@@ -89,14 +90,48 @@ const FMXEconomy = (() => {
     try { return restore(typeof window!=="undefined"&&window.FMXShared?window.FMXShared.economy:JSON.parse(storage.getItem("fmxEconomyV2")), securities); }
     catch { return restore(null,securities); }
   }
-  function write(storage,state) { storage.setItem("fmxEconomyV2",JSON.stringify(state)); }
+  function write(storage,state) {
+    // Page-local campaign objects may predate initial migration. Never overwrite persisted caps.
+    let prior;try{prior=JSON.parse(storage.getItem("fmxEconomyV2"))?.issueCaps;}catch{}
+    if(prior)state.issueCaps={...(state.issueCaps||{}),...prior};
+    storage.setItem("fmxEconomyV2",JSON.stringify(state));
+  }
   function equity(profile,securities) {
     return money(securities.reduce((total,s) => total + (profile.holdings[s.code] || 0)*s.price,profile.cash));
   }
-  function trade(profile,security,action,requested) {
+  // Exchange stock is derived, never a second mutable ledger. Supply includes every account,
+  // including inactive institutions with outstanding positions. External accounts use either
+  // numeric holdings (server/sample) or {units,avgCost} holdings (local).
+  function ownedUnits(holdings,code){const h=holdings?.[code],n=typeof h==="number"?h:h?.units;return Number.isSafeInteger(n)&&n>0?n:0;}
+  function totals(state,securities,external=[]){
+    const books=[...Object.values(state.profiles||{}).map(p=>p.holdings),...external];
+    return Object.fromEntries(securities.filter(s=>s.activeListing!==false&&Number.isSafeInteger(s.issuedUnits)&&s.issuedUnits>0).map(s=>{const held=books.reduce((n,b)=>n+ownedUnits(b,s.code),0);if(!Number.isSafeInteger(held))throw Error("Outstanding units exceed safe range.");return [s.code,held];}));
+  }
+  function ensureSupply(state,securities,external=[]){
+    const held=totals(state,securities,external);let changed=false;
+    if(!state.issueCaps)state.issueCaps={};
+    for(const s of securities){if(!Object.hasOwn(held,s.code))continue;const cap=state.issueCaps[s.code];
+      if(cap===undefined){state.issueCaps[s.code]=Math.max(s.issuedUnits,held[s.code]);changed=true;}
+      else if(!Number.isSafeInteger(cap)||cap<s.issuedUnits||cap<held[s.code])throw Error("Invalid finite supply ledger for "+s.code+". Preserve the save and inspect holdings.");
+    }return changed;
+  }
+  function supply(state,securities,external=[]){
+    ensureSupply(state,securities,external);const held=totals(state,securities,external);
+    return Object.fromEntries(Object.entries(held).map(([code,n])=>[code,{issued:state.issueCaps[code],held:n,available:state.issueCaps[code]-n}]));
+  }
+  function viewSupply(state,securities,holdings={}){
+    if(typeof window!=="undefined"&&window.FMXShared)return window.FMXShared.supply||{};
+    return supply(state,securities,[holdings]);
+  }
+  function npcCapacity(profile,s,book){
+    if(!book)return Infinity;
+    // NPCs may not exhaust the final 5% of the issue, or own more than 25% each.
+    return Math.max(0,Math.min(book.available-Math.ceil(book.issued*.05),Math.floor(book.issued*.25)-ownedUnits(profile.holdings,s.code)));
+  }
+  function trade(profile,security,action,requested,available=Infinity) {
     if (!Number.isSafeInteger(requested) || requested < 1 || !Number.isFinite(security.price) || security.price <= 0) return 0;
     const owned = profile.holdings[security.code] || 0;
-    const qty = Math.min(requested, action === "buy" ? Math.floor((profile.cash + 1e-9)/security.price) : action === "sell" ? owned : 0);
+    const qty = Math.min(requested, action === "buy" ? Math.min(available,Math.floor((profile.cash + 1e-9)/security.price)) : action === "sell" ? owned : 0);
     if (qty < 1) return 0;
     const cost = money(qty * security.price);
     if (action === "buy" && cost > profile.cash) return 0;
@@ -111,7 +146,7 @@ const FMXEconomy = (() => {
     for (const s of affected) s.price = Math.max(1,money(s.price*event.factor));
     return affected.map(s=>s.code);
   }
-  function chooseOrder(name,p,securities,rng=Math.random){
+  function chooseOrder(name,p,securities,rng=Math.random,book={}){
     const st=strategies[name];
     const change=s=>{const h=s.history||[];return h.length>1?s.price/h[Math.max(0,h.length-6)]-1:0;};
     const weight=s=>{
@@ -122,7 +157,7 @@ const FMXEconomy = (() => {
       return w;
     };
     const reserve=openingCash*st.reserve;
-    const buyable=securities.filter(s=>s.activeListing!==false&&s.price<=Math.max(0,p.cash-reserve));
+    const buyable=securities.filter(s=>s.activeListing!==false&&npcCapacity(p,s,book[s.code])>0&&s.price<=Math.max(0,p.cash-reserve));
     const owned=securities.filter(s=>(p.holdings[s.code]||0)>0);
     const sellChance=st.style==="momentum"?.25:st.style==="contrarian"?.45:.35;
     const sell=owned.length>0&&(!buyable.length||rng()<sellChance);
@@ -131,27 +166,30 @@ const FMXEconomy = (() => {
     const weights=candidates.map(s=>sell?Math.max(.1,1/weight(s)):weight(s));
     let draw=rng()*weights.reduce((a,b)=>a+b,0),target=candidates.at(-1);
     for(let i=0;i<candidates.length;i++){draw-=weights[i];if(draw<0){target=candidates[i];break;}}
-    const qty=Math.min(1+Math.floor(rng()*st.maxOrder),sell?p.holdings[target.code]:Math.floor(Math.max(0,p.cash-reserve)/target.price));
+    const qty=Math.min(1+Math.floor(rng()*st.maxOrder),sell?p.holdings[target.code]:Math.min(npcCapacity(p,target,book[target.code]),Math.floor(Math.max(0,p.cash-reserve)/target.price)));
     return {target,action:sell?"sell":"buy",qty};
   }
-  function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]}) {
-    state.turn++;
+  function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]},external=[]){
+    const book=supply(state,securities,external);state.turn++;
     if(commerce&&state.commerce)commerce.step(state.commerce,securities,rng);
     const cfg=commerce?commerce.setting(state.commerce?.campaign?.mode):{vol:1,interval:6};
     const active=names.filter(n=>state.profiles[n].status!=='inactive');
     const name = active.length?active[Math.floor(rng()*active.length)]:names[0];
     const p = state.profiles[name];
     const tradable=securities.filter(s=>active.length&&!controls.halted&&!controls.suspended.includes(s.code));
-    const order=tradable.length?chooseOrder(name,p,tradable,rng):{target:securities[0],action:'buy',qty:0};
+    const order=tradable.length?chooseOrder(name,p,tradable,rng,book):{target:securities[0],action:'buy',qty:0};
     const {target,action}=order;
     const price=target.price;
-    const qty=trade(p,target,action,order.qty);
+    const qty=trade(p,target,action,order.qty,npcCapacity(p,target,book[target.code]));
+    const after=supply(state,securities,external);
     if(rules&&qty&&target.activeListing!==false)rules.pressure(target,qty,action);
     for(const s of securities) {
       if(s.activeListing===false)continue; // preserve legacy liquidation reference; no active market repricing
       const drift = (rng()*2-1)*s.volatility*cfg.vol;
       const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
-      s.price = rules?rules.stabilize(s,drift+pressure+rules.fundamentals(s,rng)):Math.max(1,money(s.price*(1+drift+pressure)));
+      // At most 0.5 percentage points of additional daily pressure, inside mean-reverting valuation safeguards.
+      const scarce=after[s.code],scarcity=scarce?.issued?Math.max(0,1-2*scarce.available/scarce.issued)*.005:0;
+      s.price = rules?rules.stabilize(s,drift+pressure+scarcity+rules.fundamentals(s,rng)):Math.max(1,money(s.price*(1+drift+pressure)));
     }
     let dispatch = null;
     if (state.turn % cfg.interval === 0) {
@@ -165,6 +203,6 @@ const FMXEconomy = (() => {
     }
     return {name,target:target.code,action,qty,price,dispatch};
   }
-  return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn};
+  return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits};
 })();
 if (typeof module !== "undefined") module.exports = FMXEconomy;
