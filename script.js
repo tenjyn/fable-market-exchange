@@ -333,6 +333,7 @@ document.addEventListener("DOMContentLoaded", () => {
       let gm;
       try { gm=FMXGameMaster.read(localStorage); } catch(err) { document.getElementById('tradeStatus').textContent=err.message; return; }
       const c=control();if(c.paused){document.getElementById('tradeStatus').textContent='Market clock paused by Game Master.';return;}
+      if(!economy.history.length)FMXCommerce.closeHistory(economy,securities,marketIndices);
       const result = FMXEconomy.turn(economy,securities,Math.random,c);
       FMXCommerce.bankTick(economy.commerce.campaign,economy.turn);
       const intervention=FMXGameMaster.apply(gm,securities,economy.turn);
@@ -366,6 +367,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       for(const announcement of intervention.announcements)logEvent(announcement);
       storeSecurities();
+      FMXCommerce.closeHistory(economy,securities,marketIndices);
       FMXEconomy.write(localStorage,economy);
       FMXGameMaster.write(localStorage,gm);
       if(selected){updateStats(selected);drawChart(selected);updateDetailsPage(selected);}

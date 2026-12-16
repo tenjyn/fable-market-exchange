@@ -1,6 +1,13 @@
 // Provisional lot-based economy; routes are economic links, not surveyed geography.
 const FMXCommerce=(()=>{
  const money=n=>Math.round(n*100)/100;
+ const months=["First Ledger","Frostwane","Seedmarket","Raintrade","Bloomtide","Highsun","Longday","Harvestcall","Goldleaf","Mistfall","Emberwane","Last Reckoning"];
+ const yearTurns=144;
+ function date(turn){const n=Math.max(0,Math.floor(turn));return {year:Math.floor(n/yearTurns)+1,month:months[Math.floor(n%yearTurns/12)],day:n%12+1,turn:n};}
+ function restoreHistory(raw){return (Array.isArray(raw)?raw:[]).filter(r=>r&&Number.isSafeInteger(r.turn)&&r.turn>=0&&r.indices&&Object.values(r.indices).every(n=>Number.isFinite(n)&&n>0)&&Number.isFinite(r.inventory)&&r.inventory>=0&&Number.isFinite(r.shipments)&&r.shipments>=0).sort((a,b)=>a.turn-b.turn).slice(-1441);}
+ function closeHistory(state,market,indexer){const h=state.history||(state.history=[]),indices=Object.fromEntries(indexer(market).map(i=>[i.name,i.points]));const row={turn:state.turn,indices,inventory:Object.values(state.commerce?.goods||{}).reduce((n,g)=>n+g.inventory,0),shipments:(state.commerce?.shipments||[]).reduce((n,r)=>n+r.qty,0)};if(h.at(-1)?.turn===row.turn)h[h.length-1]=row;else h.push(row);state.history=h.slice(-1441);}
+ function annual(history){const years=new Map();for(const r of history){const year=r.turn===0?1:Math.floor((r.turn-1)/yearTurns)+1;if(!years.has(year))years.set(year,[]);years.get(year).push(r);}return [...years].map(([year,rows])=>{const start=(year-1)*yearTurns,end=year*yearTurns,first=history.find(r=>r.turn===start)||rows[0],last=rows.at(-1),complete=first.turn===start&&last.turn===end&&rows.filter(r=>r.turn>start).length===yearTurns;return {year,from:first.turn,to:last.turn,complete,returns:Object.entries(last.indices).filter(([name])=>first.indices[name]>0).map(([name,value])=>({name,open:first.indices[name],close:value,change:(value/first.indices[name]-1)*100})),shipments:rows.filter(r=>r.turn>start).reduce((n,r)=>n+r.shipments,0),inventory:last.inventory};});}
+
  const routes=[
  ["Commonwealth","Grand Duchy of Harm’s Way","Infrastructure",24],["Commonwealth","Sandust Republic","Grain",18],["Frog Kingdoms","Commonwealth","Grain",14],["Seldenia","Evergolds and Silvershaes","Commerce",20],["Leviathan Waste","Grand Duchy of Harm’s Way","Infrastructure",16],["Thirty Thousand Baronies","Quella","Mining",12],["Quella","Quellia","Commerce",10],["Evergolds and Silvershaes","Sandust Republic","Commerce",15],["Quellia","Evergolds and Silvershaes","Magical",10]
  ].map(([from,to,sector,capacity],i)=>({id:"R"+(i+1),from,to,sector,capacity}));
@@ -46,5 +53,5 @@ const FMXCommerce=(()=>{
   b.cash=money(b.cash+a.cash);for(const [code,qty] of Object.entries(a.holdings))b.holdings[code]=(b.holdings[code]||0)+qty;
   a.cash=0;a.holdings={};a.status="inactive";a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
  }
- return {routes,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,operate,bankDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,bank,borrow,repay,interest,reorganize};
+ return {date,yearTurns,months,restoreHistory,closeHistory,annual,routes,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,operate,bankDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
