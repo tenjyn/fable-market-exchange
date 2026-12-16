@@ -184,6 +184,21 @@ const close = () => new Promise(resolve=>server.close(resolve));
     await small.goto(url+"/archive.html");
     assert.ok(await small.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile gazette overflow");
     await mobile.close();
+    // Clock test uses a separate saved game and fixed Central dates.
+    const daily=await browser.newContext();const p1=await daily.newPage(),p2=await daily.newPage();monitor(p1);monitor(p2);
+    const before=new Date("2026-12-16T05:59:00Z"),after=new Date("2026-12-16T06:00:00Z");
+    await p1.clock.setFixedTime(before);await p1.goto(url+"/exchange.html");
+    await p1.waitForFunction(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")||"{}").dailyClock?.lastAutoDay==="2026-12-15");
+    await p1.locator("#advanceMarket").click();await p1.waitForFunction(()=>document.getElementById("marketTurn")?.textContent==="Market turn 1");
+    assert.equal(await p1.evaluate(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")).dailyClock.lastAutoDay),"2026-12-15");
+    await p1.clock.setFixedTime(after);await p2.clock.setFixedTime(after);
+    await Promise.all([p1.goto(url+"/exchange.html"),p2.goto(url+"/index.html")]);
+    await p1.waitForFunction(()=>document.getElementById("marketTurn")?.textContent==="Market turn 2");
+    assert.equal(await p1.evaluate(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")).dailyClock.lastAutoDay),"2026-12-16");
+    const prices=await p1.evaluate(()=>localStorage.getItem("securitiesData"));await p1.reload();await p1.locator("#pauseMarket").click();
+    await p1.waitForFunction(()=>document.getElementById("dailyClockStatus")?.textContent.includes("2026-12-16"));
+    assert.equal(await p1.evaluate(()=>localStorage.getItem("securitiesData")),prices);assert.equal(await p1.locator("#marketTurn").innerText(),"Market turn 2");
+    await daily.close();
     assert.deepEqual(errors,[]);
     console.log("PASS: desktop navigation, trades, invalid orders, market dispatch, pricing, institutional persistence, mobile and zero cash.");
   }finally{
