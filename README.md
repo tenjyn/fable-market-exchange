@@ -1,4 +1,4 @@
-# Fable Market Exchange — v0.15 Stability & Optimization
+# Fable Market Exchange — v1.0 — Stable Single-Player Edition
 
 FMX is a fictional browser-based economic strategy simulation set in Fable. Marks and securities are imaginary.
 
@@ -23,7 +23,7 @@ Six workshops have setup costs, input costs, fees, tariffs, output revenue and p
 Dashboard and portfolio provide interactive charts, daily movers, quotes, allocation and 1,441 retained closes. Chart preferences are tab-scoped. The two-lane ticker defaults to 11px/s news and 15px/s quotes, with speed adjustment, pause and reduced-motion support. All local mutation paths use one Web Lock and staged recovery; a pending IndexedDB transaction is applied or rolled back against existing localStorage keys. Legacy recovery journals are recognized. Stale tabs must reload before writing. Exports are compact JSON, imports capped at 20 MB; storage capacity still depends on browser quotas. Private local GM data is included in exports, so keep them private.
 
 ## Map
-Atlas uses the original canonical Arman Map.webp with checksum-verified label anchors only. Until the exact binary is committed to assets/arman-map.webp, the optional map loader accepts the original locally; do not substitute an unverified image. See RELEASE.md.
+Atlas uses the original canonical Arman Map.webp with checksum-verified label anchors only. The exact canonical binary is committed at assets/arman-map.webp and is required for release. The Atlas opens it automatically and checks its SHA-256 before enabling interactive anchors. See RELEASE.md.
 
 ## Test and release
 Node.js 18+; `npm ci`, `npm test`. Browser QA uses Playwright Chromium. Tests include economic 1,000/3,000/10,000-day stress, quote history, accounting, save recovery, daily rollover and authenticated role isolation. Pages deploys an explicit static allowlist from protected main; no shared server or credentials are included.

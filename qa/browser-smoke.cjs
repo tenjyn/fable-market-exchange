@@ -123,6 +123,8 @@ const close = () => new Promise(resolve=>server.close(resolve));
     assert.match(await page.locator("#atlasDetail").innerText(),/LWR/);
     const mapPath=require("node:path").resolve(__dirname,"../assets/arman-map.webp");
     if(require("node:fs").existsSync(mapPath)){
+      await page.waitForFunction(()=>document.querySelectorAll("#atlasHotspots .atlas-pin").length===10);
+      assert.equal(await page.locator("#atlasHotspots .atlas-pin").count(),10);
       await page.locator("#atlasMapFile").setInputFiles(mapPath);
       await page.waitForFunction(()=>document.querySelectorAll("#atlasHotspots .atlas-pin").length===10);
       await page.locator('#atlasHotspots [aria-label="Quellen Kingdoms"]').press("Enter");
