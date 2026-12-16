@@ -284,16 +284,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function updateMarketSummary() {
-      const withChange = securities.map(s => ({
+      const withChange = activeListings(securities).map(s => ({
         code: s.code,
-        change: ((s.price - s.basePrice) / s.basePrice) * 100
+        change: s.history.length>1?(s.price/s.history.at(-2)-1)*100:0
       }));
       const gainers = withChange.filter(s => s.change > 0).sort((a, b) => b.change - a.change).slice(0, 3);
       const losers = withChange.filter(s => s.change < 0).sort((a, b) => a.change - b.change).slice(0, 3);
-      gainersBox.innerHTML = `<h3>Top Gainers</h3>${gainers
+      gainersBox.innerHTML = `<h3>Daily Gainers</h3>${gainers
         .map(g => `<p>${g.code}: ${g.change.toFixed(2)}%</p>`)
         .join("") || "<p>No gains yet.</p>"}`;
-      losersBox.innerHTML = `<h3>Top Losers</h3>${losers
+      losersBox.innerHTML = `<h3>Daily Decliners</h3>${losers
         .map(l => `<p>${l.code}: ${l.change.toFixed(2)}%</p>`)
         .join("") || "<p>No losses yet.</p>"}`;
     }
