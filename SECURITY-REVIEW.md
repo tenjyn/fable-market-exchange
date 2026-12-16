@@ -25,3 +25,5 @@ New player commercial, difficulty and desk actions are local-only. They are not 
 New campaign endpoints use existing origin/session checks and per-account rate limits. Every mutation is server-authorized and persisted through the transaction boundary; players may not change shared difficulty. Shared reserves are global; private ownership and deposit claims are scoped to the authenticated account. Independent review remains mandatory before production hosting; include concurrency, accounting invariants, authentication, and privacy in the review.
 
 Workforce and fiscal mutations use the existing server transaction boundary. Private wage arrears and staff count remain account scoped; regional revenue totals are public. New APIs need independent review before shared hosting.
+
+Contract office adds private bilateral non-escrow offers, recipient-only acceptance, settlement in a single server transaction, expiry, and revalidation of funds and holdings. Independent review must cover concurrent acceptance, replay, account isolation, and financial invariants.
