@@ -8,3 +8,5 @@ test("dashboard bundle loads analytics and derives account summary from known qu
  const result=vm.runInContext("(()=>{const c=FMXViews.context();return {cash:c.account.marks,holdings:FMXAnalytics.holdings(c.account,c.market).length,equity:FMXAnalytics.equity(c.account,c.market),quotes:c.market.length};})()",ctx);
  assert.equal(result.cash,1234.56);assert.equal(result.holdings,1);assert.equal(result.equity,1354.56);assert.equal(result.quotes,100);
 });
+
+test("market dashboard contains only published internal navigation and a separate portfolio snapshot",()=>{const html=fs.readFileSync("index.html","utf8"),nav=html.match(/<nav[^>]*>[\s\S]*?<\/nav>/)[0],links=[...nav.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(links).size,links.length);assert.ok(links.every(p=>/^[a-z-]+\.html$/.test(p)&&fs.existsSync(p)));assert.ok(!/civic-report/i.test(nav));assert.ok(html.includes('id="portfolioSnapshot"'));assert.ok(html.indexOf('id="dashboardSummary"')<html.indexOf('id="portfolioSnapshot"'));assert.ok(html.includes('id="quoteRows"'));});

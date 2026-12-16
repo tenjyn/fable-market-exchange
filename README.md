@@ -30,3 +30,5 @@ Node.js 18+; `npm ci`, `npm test`. Browser QA uses Playwright Chromium. Tests in
 
 ## Private shared-account pilot
 Run Node 18+ with FMX_LOCAL_HTTP=1 and FMX_ADMIN_PASSWORD (unique 12+ characters), then `npm run start:accounts`; visit http://127.0.0.1:8080. State defaults to ~/.fmx/state.json outside the web root. For future HTTPS hosting use FMX_ORIGIN and remove the loopback HTTP exception. Do not publicly deploy the server before an independent security review, backup/recovery testing and hosting validation. See SECURITY-REVIEW.md for outstanding production requirements. Static saves do not migrate to shared accounts. See RELEASE.md for release history.
+
+The market-first dashboard has six primary links (Market, Exchange, Portfolio, Campaign, Atlas, Gazette), secondary research and administration links under More, a composite and market-breadth overview, full active quote board, historical chart, and compact portfolio snapshot. Legacy holdings remain accessible through the full portfolio.
