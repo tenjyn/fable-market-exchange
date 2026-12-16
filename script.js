@@ -12,7 +12,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let marks = loadedMarks;
     let incomeTurn=loadPortfolioData().lastIncomeTurn||0;
     const bank=FMXCommerce.bank(loadPortfolioData().bank);
-    const control=()=>FMXRules.read(localStorage);
+    const control=()=>FMXRules.read(FMXSaveTxn.storage);
     const portfolio = loadedPortfolio;
     const tradeHistory = loadedHistory;
     const newsArchive = loadSavedArray("newsArchive").filter(e => typeof e === "string").slice(-100);
@@ -21,10 +21,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const npcTradeLog = loadSavedArray("npcTradeLog").filter(e => typeof e === "string").slice(-100);
 
     const securities = loadMarketSecurities();
-    const economy = FMXEconomy.read(localStorage,securities);
+    const economy = FMXEconomy.read(FMXSaveTxn.storage,securities);
     const npcProfiles = economy.profiles;
     function storeSecurities() {
-      localStorage.setItem("securitiesData", JSON.stringify(securities));
+      FMXSaveTxn.storage.setItem("securitiesData", JSON.stringify(securities));
     }
     let selected = null;
     let priceChart = null;
@@ -182,8 +182,9 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
     }
 
-    function trade(type) {
-      if(FMXEconomy.read(localStorage,securities).turn!==economy.turn){location.reload();return;}
+    async function trade(type) {try{await FMXSaveTxn.run(()=>executeTrade(type));}catch(e){document.getElementById('tradeStatus').textContent=e.message;document.getElementById('buyButton').disabled=true;document.getElementById('sellButton').disabled=true;}}
+    function executeTrade(type) {
+      if(FMXEconomy.read(FMXSaveTxn.storage,securities).turn!==economy.turn){location.reload();return;}
       if (!selected) return alert("Select a security.");
       const qty = Number(tradeQtyInput.value);
       const status = document.getElementById("tradeStatus");
@@ -253,7 +254,7 @@ document.addEventListener("DOMContentLoaded", () => {
       newsArchive.push(entry);
       if (newsArchive.length > 100) newsArchive.shift();
       if (entry.includes("💥") || entry.includes("📉") || (entry.includes("[DISPATCH]") || entry.includes("[GM EVENT]"))) { topStories.push(entry); if (topStories.length > 5) topStories.shift(); }
-      localStorage.setItem("newsArchive", JSON.stringify(newsArchive.slice(-100)));
+      FMXSaveTxn.storage.setItem("newsArchive", JSON.stringify(newsArchive.slice(-100)));
       renderTopStories();
       renderNewsArchive();
       notifyTickerUpdate();
@@ -283,16 +284,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function updateMarketSummary() {
-      const withChange = securities.map(s => ({
+      const withChange = activeListings(securities).map(s => ({
         code: s.code,
-        change: ((s.price - s.basePrice) / s.basePrice) * 100
+        change: s.history.length>1?(s.price/s.history.at(-2)-1)*100:0
       }));
       const gainers = withChange.filter(s => s.change > 0).sort((a, b) => b.change - a.change).slice(0, 3);
       const losers = withChange.filter(s => s.change < 0).sort((a, b) => a.change - b.change).slice(0, 3);
-      gainersBox.innerHTML = `<h3>Top Gainers</h3>${gainers
+      gainersBox.innerHTML = `<h3>Daily Gainers</h3>${gainers
         .map(g => `<p>${g.code}: ${g.change.toFixed(2)}%</p>`)
         .join("") || "<p>No gains yet.</p>"}`;
-      losersBox.innerHTML = `<h3>Top Losers</h3>${losers
+      losersBox.innerHTML = `<h3>Daily Decliners</h3>${losers
         .map(l => `<p>${l.code}: ${l.change.toFixed(2)}%</p>`)
         .join("") || "<p>No losses yet.</p>"}`;
     }

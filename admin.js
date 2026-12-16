@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const $=id=>document.getElementById(id);
   const form=$("gmForm"),status=$("gmStatus"),ledger=$("gmLedger"),preview=$("gmPreviewResult");
   const securities=loadMarketSecurities();
-  const getTurn=()=>FMXEconomy.read(localStorage,loadMarketSecurities()).turn;
+  const getTurn=()=>FMXEconomy.read(FMXSaveTxn.storage,loadMarketSecurities()).turn;
   const format=n=>"₥"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
   function element(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;}
   function report(message){status.textContent=message;}
@@ -25,7 +25,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   }
   function draw(){
     ledger.replaceChildren();clock();
-    let state;try{state=FMXGameMaster.read(localStorage);}catch(err){report(err.message);return;}
+    let state;try{state=FMXGameMaster.read(FMXSaveTxn.storage);}catch(err){report(err.message);return;}
     if(!state.events.length){ledger.append(element("p","No interventions scheduled."));return;}
     for(const e of [...state.events].reverse()){
       const article=element("article");article.className="gm-event";
@@ -38,8 +38,8 @@ document.addEventListener("DOMContentLoaded",()=>{
       }
       article.append(detail);
       if(["scheduled","active"].includes(e.status)){
-        const cancel=element("button","Cancel event");cancel.type="button";cancel.addEventListener("click",()=>{
-          try{const current=FMXGameMaster.read(localStorage);FMXGameMaster.cancel(current,e.id,getTurn());FMXGameMaster.write(localStorage,current);report(e.id+" cancelled.");draw();}catch(err){report(err.message);}
+        const cancel=element("button","Cancel event");cancel.type="button";cancel.addEventListener("click",async()=>{
+          try{await FMXSaveTxn.run(()=>{const current=FMXGameMaster.read(FMXSaveTxn.storage);FMXGameMaster.cancel(current,e.id,getTurn());FMXGameMaster.write(FMXSaveTxn.storage,current);report(e.id+" cancelled.");draw();});}catch(err){report(err.message);}
         });article.append(cancel);
       }
       ledger.append(article);
@@ -59,11 +59,11 @@ document.addEventListener("DOMContentLoaded",()=>{
       report("Preview only; no market changes made.");
     }catch(err){report(err.message);}
   };
-  form.addEventListener("submit",e=>{
+  form.addEventListener("submit",async e=>{
     e.preventDefault();
     try{
-      const turn=clock(),state=FMXGameMaster.read(localStorage),event=FMXGameMaster.create(state,values(),loadMarketSecurities(),turn);
-      FMXGameMaster.write(localStorage,state);report(event.id+" scheduled for turn "+event.startTurn+".");form.reset();$("gmStart").value=turn+1;hint();draw();
+      await FMXSaveTxn.run(()=>{const turn=clock(),state=FMXGameMaster.read(FMXSaveTxn.storage),event=FMXGameMaster.create(state,values(),loadMarketSecurities(),turn);
+      FMXGameMaster.write(FMXSaveTxn.storage,state);report(event.id+" scheduled for turn "+event.startTurn+".");form.reset();$("gmStart").value=turn+1;hint();draw();});
     }catch(err){report(err.message);}
   });
   $("gmStart").value=clock()+1;hint();draw();
