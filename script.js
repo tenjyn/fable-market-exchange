@@ -111,7 +111,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function updateStats(security) {
       document.getElementById("priceData").textContent = `Current Price: ${formatMarks(security.price)}`;
       document.getElementById("descriptionData").textContent = security.desc;
-      document.getElementById("volatilityData").textContent = `Volatility per turn: ${(security.volatility*100).toFixed(1)}%`;
+      const vol=FMXRules.observedVolatility(security);document.getElementById("volatilityData").textContent = `Standard daily shock target: ${(security.volatility*100).toFixed(1)}% · Observed volatility (last ${vol.observations} daily returns, up to 90): ${vol.sd===null?"—":(vol.sd*100).toFixed(2)+"%"} · ${vol.up} up / ${vol.down} down`;
     }
 
       function drawChart(security) {
@@ -179,7 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <h3>${security.name} (${security.code})</h3>
         <p>${security.desc}</p>
         <p>Price: ${formatMarks(security.price)}</p>
-        <p><a href="registry.html?security=${encodeURIComponent(security.code)}">View Merchant’s Registry dossier</a></p><p>Region: ${security.region}</p><p>Supply: ${security.supply.toFixed(1)} · Demand: ${security.demand.toFixed(1)} (100 = baseline)</p><p>${FMXRules.terms(security).kind} · ${(FMXRules.terms(security).rate*100).toFixed(1)}% of opening quote per 12 turns${FMXRules.terms(security).term?' · Next maturity turn '+(Math.floor(economy.turn/120)+1)*120:''}</p><p>Sector: ${security.sector} · Volatility: ${(security.volatility*100).toFixed(1)}%</p>
+        <p><a href="registry.html?security=${encodeURIComponent(security.code)}">View Merchant’s Registry dossier</a></p><p>Region: ${security.region}</p><p>Supply: ${security.supply.toFixed(1)} · Demand: ${security.demand.toFixed(1)} (100 = baseline)</p><p>${FMXRules.terms(security).kind} · ${(FMXRules.terms(security).rate*100).toFixed(1)}% of opening quote per 12 turns${FMXRules.terms(security).term?' · Next maturity turn '+(Math.floor(economy.turn/120)+1)*120:''}</p><p>Sector: ${security.sector} · Standard daily shock target: ${(security.volatility*100).toFixed(1)}%</p>
       `;
     }
 
