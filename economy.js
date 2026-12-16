@@ -68,6 +68,7 @@ const FMXEconomy = (() => {
     const state = {turn:0, profiles:{}};
     if(commerce)state.commerce=commerce.restore(securities,raw?.commerce);
     state.history=commerce?commerce.restoreHistory(raw?.history):[];
+    if(raw?.dailyClock)state.dailyClock=raw.dailyClock;
     state.turn = Number.isSafeInteger(raw?.turn) && raw.turn >= 0 && raw.turn < Number.MAX_SAFE_INTEGER - 1 ? raw.turn : 0;
     for (const name of names) {
       const old = raw?.profiles?.[name];

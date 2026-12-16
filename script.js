@@ -26,7 +26,6 @@ document.addEventListener("DOMContentLoaded", () => {
     function storeSecurities() {
       localStorage.setItem("securitiesData", JSON.stringify(securities));
     }
-    storeSecurities();
     let selected = null;
     let priceChart = null;
 
@@ -183,6 +182,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function trade(type) {
+      if(FMXEconomy.read(localStorage,securities).turn!==economy.turn){location.reload();return;}
       if (!selected) return alert("Select a security.");
       const qty = Number(tradeQtyInput.value);
       const status = document.getElementById("tradeStatus");
@@ -328,58 +328,6 @@ document.addEventListener("DOMContentLoaded", () => {
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
       document.getElementById("emergencyStatus").textContent=control().paused?"Market clock paused":FMXRules.blocked(control(),selected.code)?"Trading suspended":"Trading open";
     }
-    function simulateNPC() {
-      // Read the director ledger on every turn, so newly scheduled events are picked up.
-      let gm;
-      try { gm=FMXGameMaster.read(localStorage); } catch(err) { document.getElementById('tradeStatus').textContent=err.message; return; }
-      const c=control();if(c.paused){document.getElementById('tradeStatus').textContent='Market clock paused by Game Master.';return;}
-      if(!economy.history.length)FMXCommerce.closeHistory(economy,securities,marketIndices);
-      const result = FMXEconomy.turn(economy,securities,Math.random,c);
-      FMXCommerce.bankTick(economy.commerce.campaign,economy.turn);
-      const intervention=FMXGameMaster.apply(gm,securities,economy.turn);
-      const account={cash:marks,holdings:portfolio,lastIncomeTurn:incomeTurn};
-      for(const r of FMXRules.settle(account,securities,economy.turn))tradeHistory.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));
-      const charge=FMXCommerce.interest({bank},economy.turn);if(charge)tradeHistory.push('[Turn '+economy.turn+'] Loan interest '+formatMarks(charge));
-      const wages=FMXCommerce.payroll(economy.commerce.campaign,account,economy.turn);if(wages)tradeHistory.push('[Turn '+economy.turn+'] Payroll '+formatMarks(wages));
-      marks=account.cash;incomeTurn=account.lastIncomeTurn;savePortfolio();renderRecentTrades();
-      for(const p of Object.values(npcProfiles).filter(p=>p.status!=='inactive'))for(const r of FMXRules.settle(p,securities,economy.turn)){p.history.push('[Turn '+economy.turn+'] '+r.type+' '+r.code+' '+formatMarks(r.amount));p.history=p.history.slice(-50);}
-      FMXRules.roll(securities,economy.turn);
-      // Replace this turn's closing quote, rather than adding a fictitious extra turn.
-      for(const s of securities) s.history[s.history.length-1]=s.price;
-      const {name,target,action,qty,price,dispatch} = result;
-      if (qty) {
-        const msg = `🏦 ${name} ${action==="buy"?"buys":"sells"} ${qty} units of ${target} at ${formatMarks(price)}`;
-        const entry = "[Turn "+economy.turn+"] "+msg;
-        const npc = npcProfiles[name];
-        npc.history.push(entry);
-        if (npc.history.length>50) npc.history.shift();
-        npcTradeLog.push(entry);
-        if(npcTradeLog.length>100) npcTradeLog.shift();
-        localStorage.setItem("npcTradeLog",JSON.stringify(npcTradeLog));
-        if(npcLog) {
-          npcLog.prepend(Object.assign(document.createElement("li"),{textContent:entry}));
-          if(npcLog.children.length>100) npcLog.lastElementChild.remove();
-        }
-        logEvent(msg);
-      }
-      if(dispatch) {
-        const direction = dispatch.factor>1 ? "💥" : "📉";
-        logEvent(direction+" [DISPATCH] "+dispatch.title+". "+dispatch.detail+" Affected: "+dispatch.affected.join(", ")+".");
-      }
-      for(const announcement of intervention.announcements)logEvent(announcement);
-      storeSecurities();
-      FMXCommerce.closeHistory(economy,securities,marketIndices);
-      FMXEconomy.write(localStorage,economy);
-      FMXGameMaster.write(localStorage,gm);
-      if(selected){updateStats(selected);drawChart(selected);updateDetailsPage(selected);}
-      updatePortfolio();
-      renderNPCProfile(npcSelect.value);
-      updateMarketSummary();
-      updateOrderPreview();
-      document.dispatchEvent(new CustomEvent('fmx:market-update'));
-      notifyTickerUpdate();
-    }
-
     // Initial load
     renderNewsArchive();
     renderTopStories();
@@ -399,38 +347,6 @@ document.addEventListener("DOMContentLoaded", () => {
     renderNPCProfile(npcSelect.value);
     tradeQtyInput.addEventListener("input",updateOrderPreview);
     updateOrderPreview();
-    document.getElementById("advanceMarket").addEventListener("click", simulateNPC);
-
-
-    function runSimulations() {
-      if (document.readyState === "complete") {
-        simulateNPC();
-        updateMarketSummary();
-      }
-    }
-
-    let paused = true;
-    let intervalId = null;
-    const pauseButton = document.getElementById("pauseMarket");
-    pauseButton.addEventListener("click", () => {
-      paused = !paused;
-      pauseButton.textContent = paused ? "Start auto market" : "Pause auto market";
-      pauseButton.setAttribute("aria-pressed",String(!paused));
-      if (paused) { clearInterval(intervalId); intervalId = null; }
-      else if (!document.hidden && !intervalId) intervalId = setInterval(runSimulations, 15000);
-    });
-
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        clearInterval(intervalId);
-        intervalId = null;
-      } else if (!paused && !intervalId) {
-        intervalId = setInterval(runSimulations, 15000);
-      }
-    });
-
-    window.addEventListener("beforeunload", () => clearInterval(intervalId));
-
   } catch (err) {
     console.error("Script Error:", err);
     const status = document.getElementById("tradeStatus");
