@@ -1,0 +1,21 @@
+# FMX static release recovery
+
+The previous Pages build and artifact upload passed but deploy failed before steps were available (run 49677171160). Logs could not be retrieved. The deployment branch/environment policy is unconfirmed; do not bypass an environment protection rule.
+
+1. Repository Settings > Pages: choose GitHub Actions as source.
+2. Settings > Environments > github-pages: confirm approved deployment branches. Either explicitly authorize fmx/demo-v0.1 (retaining required approvals) or review and merge PR #35 into main, then run an approved default-branch workflow. Do not disable protections globally.
+3. Retry the failed deploy job or dispatch the FMX public single-player demo workflow from the approved branch. The workflow tests and packages an explicit static allowlist; account server files are excluded.
+4. Verify actual public URL, release.txt SHA, trading, saves and Atlas in a clean browser.
+
+## Canonical map
+Source: exact Arman Map.webp recovered from creator's file library, 1254x1254, 375562 bytes. SHA-256: 8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579. Place original unchanged at assets/arman-map.webp. If not bundled, upload it locally via Atlas. The label anchors were measured against the original; they are not surveyed territory borders. Quellen group opens separate Quella and Quellia markets; Evergolds and Silvershaes both link to their shared index. Do not substitute generated maps.
+
+Update: subsequent run 49677835446 completed build and artifact upload and entered a waiting deploy job. Check the workflow's Review deployments control and the github-pages environment; do not bypass approval. The exact original binary was recovered but could not be transferred using the available text/base64-only GitHub interface, so the repository still needs the file uploaded directly under the named path. Local upload activates the verified hotspots now.
+
+## v0.9 release path
+The Sable Society media item 292 matches the canonical source dimensions and byte size. The build retrieves its original URL and requires the established SHA-256 before testing the full map and packaging it. A separate FMX-playable-static-demo artifact is generated ahead of publication. Pages environment approval remains a repository owner action; do not bypass it.
+
+The original WordPress upload URL returned different bytes (610.8 KiB) and failed checksum verification. Alternative original-file URLs are attempted but accepted only on exact hash match. If unavailable, build a clearly map-optional release and use the recovered original via Atlas upload; never package a mismatched image. A committed map with a wrong hash still fails the build.
+
+## v0.10 approved release route
+Pages workflow accepts both main and the development branch. If the environment permits only the default branch, review the tested PR #35 and merge it through normal repository review; the main push then runs the same gated workflow. Do not bypass environment rules. A direct binary upload of assets/arman-map.webp remains necessary unless the exact source is recovered from a checksum-matching public URL.

@@ -1,0 +1,68 @@
+name: FMX public single-player demo
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main", "fmx/demo-v0.1"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: fmx-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Retrieve checksum-pinned canonical map
+        run: |
+          mkdir -p assets
+          expected=8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579
+          if [ -f assets/arman-map.webp ]; then
+            echo "$expected  assets/arman-map.webp" | sha256sum -c -
+          else
+            for url in "https://fromthesablesociety.files.wordpress.com/2026/12/arman-society.webp" "https://fromthesablesociety.wordpress.com/wp-content/uploads/2026/12/arman-society.webp?download=1"; do
+              if curl --fail --location --retry 1 --max-time 30 "$url" -o /tmp/fmx-map-candidate.webp && echo "$expected  /tmp/fmx-map-candidate.webp" | sha256sum -c -; then
+                cp /tmp/fmx-map-candidate.webp assets/arman-map.webp
+                break
+              fi
+            done
+            if [ ! -f assets/arman-map.webp ]; then echo "::warning::Canonical bytes unavailable; map upload remains required. No unverified map will be included."; fi
+          fi
+      - run: npm ci
+      - run: npm test
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node qa/browser-smoke.cjs
+      - name: Package only static demo
+        run: |
+          mkdir -p public/assets
+          cp index.html exchange.html portfolio.html exchange-index.html npc.html archive.html admin.html registry.html atlas.html bank.html campaign.html history.html public/
+          cp storage.js market-rules.js commerce.js securities.js economy.js script.js gm-events.js admin.js emergency.js corporate.js bank.js campaign.js history.js save-manager.js dashboard.js regional-indices.js news-ticker.js portfolio.js exchange-index.js npc-log.js institutions.js archive.js gazette-model.js registry.js atlas-hotspots.js atlas.js style.css public/
+          cp assets/fmx-seal.svg assets/fmx-wordmark.svg public/assets/
+          if [ -f assets/arman-map.webp ]; then cp assets/arman-map.webp public/assets/; fi
+          touch public/.nojekyll
+          if [ -f public/assets/arman-map.webp ]; then echo '8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579  public/assets/arman-map.webp' | sha256sum -c -; fi
+          printf 'FMX release commit: %s\n' "$GITHUB_SHA" > public/release.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FMX-playable-static-demo
+          path: public/
+          if-no-files-found: error
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

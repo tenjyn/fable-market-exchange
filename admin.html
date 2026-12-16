@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Game Master | FMX</title><link rel="stylesheet" href="style.css">  <link rel="icon" type="image/svg+xml" href="assets/fmx-seal.svg">
+</head>
+<body>
+<header>
+    <a class="fmx-brand" href="index.html"><img src="assets/fmx-seal.svg" width="54" height="54" alt=""><span><strong>Fable Market Exchange</strong><small>The ledger of a living world</small></span></a><h1>Market Administration Console</h1>
+<nav><a href="index.html">Dashboard</a> | <a href="exchange.html">Trading floor</a> | <a href="atlas.html">Atlas</a> | <a href="registry.html">Registry</a> | <a href="archive.html">Gazette</a> | <a href="admin.html" class="active">Game Master</a></nav></header>
+<main>
+<p class="demo-notice"><strong>Local Game Master mode.</strong> Anyone with access to this browser can open this panel. Hidden events are omitted from player news, not encrypted. No shared-market authentication. Use one tab and return to the trading floor to execute scheduled events.</p>
+<section><h2>Institutional restructuring &amp; trade routes</h2><p>Provisional scenario controls. Mergers consolidate holdings; acquisitions require cash consideration; bankruptcies require low equity and freeze the residual estate.</p><label for="corpAction">Action</label><select id="corpAction"><option value="merge">Merge into target</option><option value="acquire">Target acquires source</option><option value="bankrupt">Declare bankruptcy</option></select><label for="corpSource">Source</label><select id="corpSource"></select><label for="corpTarget">Target</label><select id="corpTarget"></select><button id="corpApply">Apply restructuring</button><label for="routeSelect">Trade route</label><select id="routeSelect"></select><button id="routeToggle">Toggle route</button><p id="corpStatus" role="status"></p></section><section><h2>Emergency market controls</h2><p>Trading halts block orders, not quoted prices or scheduled payments. Pausing the clock stops all turns. Suspensions affect both player and institutional orders.</p><div class="gm-fields"><div><label for="emergencyAction">Action</label><select id="emergencyAction"><option value="pause">Pause market clock</option><option value="resume">Resume market clock</option><option value="halt">Halt all trading</option><option value="reopen">Reopen trading</option><option value="suspend">Suspend security</option><option value="unsuspend">Lift suspension</option></select></div><div><label for="emergencyCode">Security</label><select id="emergencyCode"></select></div><div><label for="emergencyReason">Reason</label><input id="emergencyReason" maxlength="250"></div></div><button id="emergencyApply">Apply control</button><p id="emergencyReport" role="status"></p><div id="emergencyAudit"></div></section><section><div class="panel-heading"><h2>Compose an economic event</h2><span id="gmTurn"></span></div>
+<form id="gmForm" class="gm-form">
+<label for="gmTitle">Event title</label><input id="gmTitle" required maxlength="120" placeholder="The Sandust caravan crisis">
+<label for="gmDescription">Narrative dispatch</label><textarea id="gmDescription" required maxlength="1500" rows="4" placeholder="Describe the fictional event and its consequences."></textarea>
+<fieldset><legend>Target securities</legend><div class="gm-target-actions"><button type="button" id="gmAll">Select all</button><button type="button" id="gmNone">Clear</button><label for="gmSector">Select sector</label><select id="gmSector"><option value="">Choose sector</option></select><label for="gmRegion">Select region</label><select id="gmRegion"><option value="">Choose region</option></select></div><div id="gmTargets" class="gm-targets"></div></fieldset>
+<div class="gm-fields">
+<div><label for="gmDirection">Direction</label><select id="gmDirection"><option value="up">Bullish</option><option value="down">Bearish</option><option value="volatile">Volatile</option></select></div>
+<div><label for="gmMagnitude">Impact (%)</label><input id="gmMagnitude" type="number" min="1" max="90" step="0.1" value="15" required></div>
+<div><label for="gmPattern">Impact pattern</label><select id="gmPattern"><option value="shock">Single shock at activation</option><option value="gradual">Gradual cumulative impact</option><option value="sustained">Repeated impact each turn</option></select></div>
+<div><label for="gmDuration">Duration (turns)</label><input id="gmDuration" type="number" min="1" max="60" step="1" value="3" required></div>
+<div><label for="gmStart">Activation turn</label><input id="gmStart" type="number" min="1" step="1" required></div>
+<div><label for="gmVisibility">News visibility</label><select id="gmVisibility"><option value="public">Announce on activation</option><option value="hidden">No public announcement</option><option value="delayed">Delayed announcement</option></select></div>
+<div id="gmDelayWrap" hidden><label for="gmDelay">Announcement delay (turns)</label><input id="gmDelay" type="number" min="0" max="60" step="1" value="2"></div>
+</div>
+<p class="muted" id="gmHint"></p>
+<div class="gm-target-actions"><button type="button" id="gmPreview">Preview effect</button><button type="submit" id="gmSchedule">Schedule event</button></div>
+<p id="gmStatus" role="status" aria-live="polite"></p>
+<div id="gmPreviewResult" aria-live="polite"></div>
+</form></section>
+<section><h2>Intervention ledger</h2><p class="muted">Cancel an active event to stop future effects; past price changes are not reversed. Delayed announcements remain scheduled after completion unless cancelled while active.</p><div id="gmLedger"></div></section>
+</main>
+<script src="storage.js"></script><script src="market-rules.js"></script><script src="securities.js"></script><script src="commerce.js"></script><script src="economy.js"></script><script src="gm-events.js"></script><script src="admin.js"></script><script src="emergency.js"></script><script src="corporate.js"></script>
+</body></html>

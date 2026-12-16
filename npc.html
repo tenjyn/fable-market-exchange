@@ -5,25 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NPC Log - Fable Exchange</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="icon" type="image/svg+xml" href="assets/fmx-seal.svg">
 </head>
 <body>
   <div id="newsTicker"><div id="newsContent">Loading...</div></div>
   <header>
-    <h1>📈 Fable Market Exchange</h1>
+    <a class="fmx-brand" href="index.html"><img src="assets/fmx-seal.svg" width="54" height="54" alt=""><span><strong>Fable Market Exchange</strong><small>The ledger of a living world</small></span></a><h1>Institutional register</h1>
     <nav>
       <a href="index.html">Dashboard</a> |
       <a href="portfolio.html">Portfolio</a> |
       <a href="exchange.html">Exchange</a> |
       <a href="exchange-index.html">Index</a> |
-      <a href="archive.html">Archive</a> |
+      <a href="npc.html">Institutions</a> | <a href="admin.html">Game Master</a> | <a href="atlas.html">Atlas</a> | <a href="registry.html">Registry</a> | <a href="archive.html">Gazette</a> |
       <a href="https://rpginquisitor.com/the-civic-report/" target="_blank" rel="noopener noreferrer">The Civic Report</a>
     </nav>
   </header>
   <main>
-    <h2>NPC Trade Log</h2>
+    <p class="demo-notice">FMX v0.6 • Fictional market simulation • No real money • One active trading tab recommended</p>
+    <h2>Institutional trade register</h2>
+    <section><h2>Institutional accounts</h2><p class="muted">Opening capital: ₥20,000 per institution. These are fictional demo ledgers.</p><div class="table-wrap"><table><thead><tr><th>Institution</th><th>Strategy</th><th>Cash</th><th>Account value</th><th>Return</th></tr></thead><tbody id="institutionTable"></tbody></table></div></section>
     <ul id="npcLog"></ul>
   </main>
+  <script src="storage.js"></script>
+  <script src="market-rules.js"></script><script src="securities.js"></script>
   <script src="news-ticker.js"></script>
+  <script src="economy.js"></script>
   <script src="npc-log.js"></script>
+  <script src="institutions.js"></script>
 </body>
 </html>

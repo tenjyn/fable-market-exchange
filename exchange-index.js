@@ -1,23 +1,19 @@
-// exchange-index.js - render all securities in a table
-
-document.addEventListener("DOMContentLoaded", () => {
-  const tableBody = document.getElementById("securitiesTable");
-  if (!tableBody) return;
-
-  function formatMarks(val) {
-    return `₥${Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+document.addEventListener("DOMContentLoaded",()=>{
+  const body=document.getElementById("securitiesTable"),filter=document.getElementById("indexFilter");
+  if(!body||!filter)return;
+  function draw(){
+    body.replaceChildren();
+    const q=filter.value.trim().toLowerCase();
+    const matches=loadMarketSecurities().filter(s=>[s.code,s.name,s.sector,s.region,s.desc].join(" ").toLowerCase().includes(q));
+    for(const s of matches){
+      const tr=document.createElement("tr");
+      const change=(s.price/s.basePrice-1)*100;
+      const fields=[s.code,s.name,"₥"+s.price.toFixed(2),s.sector,s.region,(change>=0?"+":"")+change.toFixed(2)+"%",(s.volatility*100).toFixed(1)+"%",s.desc];
+      for(const [i,f] of fields.entries()){const td=document.createElement("td");if(i===0){const a=document.createElement("a");a.href="registry.html?security="+encodeURIComponent(s.code);a.textContent=f;td.append(a);}else td.textContent=f;tr.appendChild(td);}
+      body.appendChild(tr);
+    }
+    if(!matches.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=8;td.textContent="No matching securities.";tr.appendChild(td);body.appendChild(tr);}
   }
-
-  SECURITIES.forEach(sec => {
-    const row = document.createElement("tr");
-    row.innerHTML = `
-      <td>${sec.code}</td>
-      <td>${sec.name}</td>
-      <td>${formatMarks(sec.price)}</td>
-      <td>${sec.volatility}</td>
-      <td>${sec.desc}</td>
-    `;
-    tableBody.appendChild(row);
-  });
+  filter.addEventListener("input",draw);draw();
+  window.addEventListener("storage",e=>{if(e.key==="securitiesData")draw();});
 });
-

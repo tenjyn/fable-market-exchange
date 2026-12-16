@@ -5,47 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fable Exchange</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="icon" type="image/svg+xml" href="assets/fmx-seal.svg">
 </head>
 <body>
   <div id="newsTicker"><div id="newsContent">Loading...</div></div>
   <header>
-    <h1>📈 Fable Market Exchange</h1>
+    <a class="fmx-brand" href="index.html"><img src="assets/fmx-seal.svg" width="54" height="54" alt=""><span><strong>Fable Market Exchange</strong><small>The ledger of a living world</small></span></a><h1>The trading floor</h1>
     <nav>
         <a href="index.html">Dashboard</a> |
         <a href="portfolio.html">Portfolio</a> |
         <a href="exchange.html" class="active">Exchange</a> |
         <a href="exchange-index.html">Index</a> |
-        <a href="archive.html">Archive</a> |
+        <a href="npc.html">Institutions</a> | <a href="admin.html">Game Master</a> | <a href="bank.html">Bank &amp; Saves</a> | <a href="campaign.html">Merchant campaign</a> | <a href="history.html">Almanac</a> | <a href="atlas.html">Atlas</a> | <a href="registry.html">Registry</a> | <a href="archive.html">Gazette</a> |
         <a href="https://rpginquisitor.com/the-civic-report/" target="_blank" rel="noopener noreferrer">The Civic Report</a>
       </nav>
     </header>
 
-  <main>
-    <section id="news">
-      <h2>News Feed</h2>
-      <div class="news-controls">
-        <label for="newsFilter">Filter:</label>
-        <select id="newsFilter">
-          <option value="all">All</option>
-          <option value="trades">Trades</option>
-          <option value="surges">Surges</option>
-          <option value="crashes">Crashes</option>
-        </select>
-      </div>
-      <div id="eventArchive"></div>
-      <h3>Top Stories</h3>
-      <div id="topStories"></div>
-    </section>
-
-    <section id="marketSummary">
-      <h2>Market Summary</h2>
-      <div id="topGainers"></div>
-      <div id="topLosers"></div>
-    </section>
-
+  <main class="trading-grid">
+    <p class="demo-notice">FMX v0.10 • Fictional market simulation • No real money • One active trading tab recommended</p>
     <section id="exchange">
-      <h2>Market Trading</h2>
+      <div class="panel-heading"><h2>Trading floor</h2><span id="marketTurn">Market turn 0</span></div>
       <label for="productDropdown">Select Security:</label>
       <select id="productDropdown"></select>
       <div id="stats">
@@ -53,12 +32,15 @@
         <p id="descriptionData"></p>
         <p id="volatilityData"></p>
       </div>
-      <canvas id="priceChart"></canvas>
+      <canvas id="priceChart" aria-label="Recorded security price history" role="img"></canvas>
       <div class="trade-controls">
-        <input type="number" id="tradeQty" placeholder="Qty" />
+        <label for="tradeQty">Units</label><input type="number" id="tradeQty" min="1" step="1" value="1" />
         <button id="buyButton">Buy</button>
         <button id="sellButton">Sell</button>
       </div>
+      <p id="emergencyStatus" role="status"></p><p id="orderEstimate" class="muted"></p>
+      <p id="tradeStatus" role="status" aria-live="polite"></p>
+      <button id="advanceMarket">Advance market</button><button id="pauseMarket" aria-pressed="false">Start auto market</button>
     </section>
 
     <section id="portfolio">
@@ -68,24 +50,51 @@
       <ul id="recentTrades"></ul>
     </section>
 
+    <section id="marketSummary">
+      <h2>Market Summary</h2>
+      <div id="topGainers"></div>
+      <div id="topLosers"></div><h3>Regional market indices</h3><div id="regionalIndices"></div>
+    </section>
+
     <section id="details">
       <h2>Security Details</h2>
       <div id="detailsPanel">Select a security above.</div>
     </section>
 
+    <section id="news">
+      <h2>News Feed</h2>
+      <div class="news-controls">
+        <label for="newsFilter">Filter:</label>
+        <select id="newsFilter">
+          <option value="all">All</option>
+          <option value="trades">Trades</option>
+          <option value="surges">Surges</option>
+          <option value="crashes">Crashes</option>
+          <option value="dispatches">Economic dispatches and Game Master news</option>
+        </select>
+      </div>
+      <div id="eventArchive"></div>
+      <h3>Top Stories</h3>
+      <div id="topStories"></div>
+    </section>
+
     <section id="npcProfiles">
-      <h2>NPC Profiles</h2>
+      <h2>Institutional ledgers</h2>
       <label for="npcSelect">Choose NPC:</label>
       <select id="npcSelect">
         <option value="">Select NPC</option>
       </select>
       <div id="npcProfileOutput"></div>
+      <h3>Recent institutional trades</h3><ul id="npcLog"></ul>
     </section>
   </main>
 
-  <script src="securities.js"></script>
+  <script src="market-rules.js"></script><script src="securities.js"></script>
   <script src="storage.js"></script>
   <script src="news-ticker.js"></script>
+  <script src="commerce.js"></script><script src="economy.js"></script>
+  <script src="gm-events.js"></script>
   <script src="script.js"></script>
-  </body>
+    <script src="regional-indices.js"></script>
+</body>
 </html>
