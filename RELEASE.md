@@ -28,3 +28,6 @@ Original canonical map committed in bdd34b50 and checksum verified both in sourc
 
 ## v1.0 active-market consistency correction
 The composite and regional indices, charts, almanac, CSV reports, sample, directory, Atlas and new GM targets now use the 20 active securities. Index history is reconstructed from observed constituent closes wherever all 20 are available. Older incompatible aggregate index and goods rows are preserved in saves; unavailable comparable inventory and shipments are labeled not recorded. Retired securities remain available as legacy records and sell-only holdings, with existing contractual settlement and scheduled GM events preserved. No historical quote fabrication, cash reset, or alteration to the active lineup.
+
+## Market dashboard refinement
+Removed the obsolete Civic Report link and duplicate welcome/feature sections from the main page. Primary navigation prioritizes market activity; secondary tools are grouped under More. The dashboard emphasizes the active composite, breadth, historical chart and full quote board, with a small account-value and largest-positions panel. No pricing, save schema or gameplay changes in this refinement.
