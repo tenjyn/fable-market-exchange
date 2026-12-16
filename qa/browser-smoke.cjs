@@ -211,7 +211,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     await left.locator("#buyButton").click();await left.waitForFunction(()=>JSON.parse(localStorage.getItem("fablePortfolio")||"{}").marks===880);
     await right.locator("#buyButton").click();await right.waitForFunction(()=>document.querySelector("#tradeStatus")?.textContent.includes("another tab"));
     assert.equal(await left.evaluate(()=>JSON.parse(localStorage.getItem("fablePortfolio")).marks),880);
-    await right.reload();await right.locator("#buyButton").click();await right.waitForFunction(()=>JSON.parse(localStorage.getItem("fablePortfolio")||"{}").marks===760);
+    await right.reload();await right.waitForFunction(()=>document.querySelector("#dailyClockStatus")?.textContent.includes("Scheduled date"));await right.locator("#buyButton").click();await right.waitForFunction(()=>JSON.parse(localStorage.getItem("fablePortfolio")||"{}").marks===760);
     await concurrent.close();
     // Real localStorage quota failure must restore prior keys, not report success.
     const persistence=await browser.newContext(),save=await persistence.newPage();monitor(save);await save.goto(url+"/exchange.html");await save.waitForFunction(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")||"{}").dailyClock);
