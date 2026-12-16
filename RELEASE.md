@@ -22,3 +22,6 @@ Pages workflow accepts both main and the development branch. If the environment 
 
 ## v0.15 stability release
 Protected-main publication is gated by Node regression and browser acceptance. The 20 active listings and 100-instrument historical index basis remain intact. Existing saves retain cash, holdings, cost bases and recorded historical quotes; new valuation parameters take effect at the next close. Canonical map transfer remains a checksum-gated release asset: the approved original SHA-256 is 8f938d45f1a1cd94ff0282750f5e81da8eb89dc449b2bb1af7dadb747a59e579. Upload it unchanged to assets/arman-map.webp; never override the checksum. The static release may publish without the map if exact bytes are unavailable.
+
+## v1.0 stable single-player release
+Original canonical map committed in bdd34b50 and checksum verified both in source and packaged Pages artifact (run 49880240692, successful). 68 regression tests and browser acceptance passed with the map present. Stable release requires this exact map and automatic hotspot rendering. No save schema changes, economic changes or additional gameplay systems. Public multiplayer remains a private pilot pending independent security and hosting validation.
