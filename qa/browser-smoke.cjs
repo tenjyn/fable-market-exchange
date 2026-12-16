@@ -33,9 +33,12 @@ const close = () => new Promise(resolve=>server.close(resolve));
     async function open(name){await page.goto(url+name);await page.waitForLoadState("load");}
     await open("/");
     assert.match(await page.locator("#dashboardSummary").innerText(),/1000\.00|1,000\.00/);
+    assert.equal(await page.locator("#quotesContent .ticker-group").first().locator(".ticker-item").count(),20);
+    const speed=await page.locator("#quotesContent").evaluate(el=>({width:el.firstElementChild.getBoundingClientRect().width,duration:el.getAnimations()[0].effect.getTiming().duration}));assert.ok(Math.abs(speed.width/(speed.duration/1000)-20)<.01);
+    await page.locator("#tickerPause").click();assert.equal(await page.locator("#tickerPause").innerText(),"Resume");await page.goto(url+"/portfolio.html");assert.equal(await page.locator("#tickerPause").innerText(),"Resume");await page.locator("#tickerPause").click();await open("/");
     await page.getByRole("link",{name:"Enter the exchange"}).click();
     await page.waitForLoadState("load");
-    assert.equal(await page.locator("#productDropdown").inputValue(),"WHT");
+    assert.equal(await page.locator("#productDropdown").inputValue(),"WHT");assert.equal(await page.locator("#productDropdown option").count(),20);
     await page.locator("#tradeQty").fill("2");
     await page.locator("#buyButton").click();
     assert.equal(await page.locator("#marksDisplay").innerText(),"₥760.00");
@@ -56,7 +59,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     const equity="₥"+(880+quote).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
     assert.equal(await page.locator("#totalValue").innerText(),equity);
     await open("/exchange-index.html");
-    assert.equal(await page.locator("#securitiesTable tr").count(),100);
+    assert.equal(await page.locator("#securitiesTable tr").count(),20);
     assert.equal(await page.locator("#regionalIndices tbody tr").count(),11);
     await page.locator("#indexFilter").fill("WHT");
     assert.equal(await page.locator("#securitiesTable tr").count(),1);
@@ -167,6 +170,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     assert.match(await page.locator("#commercialDate").innerText(),/Trading Year 1/);
     assert.match(await page.locator("#historySummary").innerText(),/observations/);
     assert.match(await page.locator("#annualReports").innerText(),/Partial/);
+    for(const path of ["/registry.html","/atlas.html","/history.html","/bank.html","/campaign.html","/admin.html"]){await open(path);assert.equal(await page.locator("#newsTicker").count(),1);assert.equal(await page.locator("#quotesContent .ticker-group").first().locator(".ticker-item").count(),20);}
     await desktop.close();
     const mobile=await browser.newContext({locale:"en-US",viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     const small=await mobile.newPage();monitor(small);
@@ -184,6 +188,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     await small.goto(url+"/archive.html");
     assert.ok(await small.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile gazette overflow");
     await mobile.close();
+    const reduced=await browser.newContext({reducedMotion:"reduce",viewport:{width:390,height:844}}),rp=await reduced.newPage();monitor(rp);await rp.goto(url+"/index.html");assert.ok(await rp.locator("#tickerPause").isDisabled());assert.equal(await rp.locator("#quotesContent").evaluate(el=>el.getAnimations().length),0);assert.ok(await rp.locator("#quotesViewport").evaluate(el=>el.scrollWidth>el.clientWidth));await reduced.close();
     // Clock test uses a separate saved game and fixed Central dates.
     const daily=await browser.newContext();const p1=await daily.newPage(),p2=await daily.newPage();monitor(p1);monitor(p2);
     const before=new Date("2026-12-16T05:59:00Z"),after=new Date("2026-12-16T06:00:00Z");
@@ -199,7 +204,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     await p1.waitForFunction(()=>document.getElementById("dailyClockStatus")?.textContent.includes("2026-12-16"));
     assert.equal(await p1.evaluate(()=>localStorage.getItem("securitiesData")),prices);assert.equal(await p1.locator("#marketTurn").innerText(),"Market turn 2");
     await daily.close();
-    const demo=await browser.newContext({viewport:{width:1280,height:900}}),preview=await demo.newPage();monitor(preview);await preview.goto(url+"/index.html?sample=1000");assert.match(await preview.locator("#sampleBanner").innerText(),/1,000 simulated/);assert.equal(await preview.locator("#quoteRows tr").count(),100);await preview.locator("#quoteSearch").fill("WHT");assert.equal(await preview.locator("#quoteRows tr").count(),1);await preview.locator("#quoteRows button").click();assert.equal(await preview.locator("#chartSeries").inputValue(),"security:WHT");assert.match(await preview.locator("#chartCoverage").innerText(),/1001 observed/);await preview.locator('[data-days="30"]').click();assert.match(await preview.locator("#chartCoverage").innerText(),/31 observed/);await preview.locator("#chartCursor").fill("0");assert.match(await preview.locator("#chartReadout").innerText(),/Day 970/);await preview.goto(url+"/portfolio.html?sample=1000");assert.match(await preview.locator("#chartCoverage").innerText(),/1001 observed/);assert.ok(await preview.locator("#holdingsTable tr").count()>0);assert.equal(await preview.evaluate(()=>localStorage.getItem("fablePortfolio")),null);assert.equal(await preview.evaluate(()=>localStorage.getItem("fmxEconomyV2")),null);await demo.close();
+    const demo=await browser.newContext({viewport:{width:1280,height:900}}),preview=await demo.newPage();monitor(preview);await preview.goto(url+"/index.html?sample=1000");assert.match(await preview.locator("#sampleBanner").innerText(),/1,000 simulated/);assert.equal(await preview.locator("#quoteRows tr").count(),20);await preview.locator("#quoteSearch").fill("WHT");assert.equal(await preview.locator("#quoteRows tr").count(),1);await preview.locator("#quoteRows button").click();assert.equal(await preview.locator("#chartSeries").inputValue(),"security:WHT");assert.match(await preview.locator("#chartCoverage").innerText(),/1001 observed/);await preview.locator('[data-days="30"]').click();assert.match(await preview.locator("#chartCoverage").innerText(),/31 observed/);await preview.locator("#chartCursor").fill("0");assert.match(await preview.locator("#chartReadout").innerText(),/Day 970/);await preview.goto(url+"/portfolio.html?sample=1000");assert.match(await preview.locator("#chartCoverage").innerText(),/1001 observed/);assert.ok(await preview.locator("#holdingsTable tr").count()>0);assert.equal(await preview.evaluate(()=>localStorage.getItem("fablePortfolio")),null);assert.equal(await preview.evaluate(()=>localStorage.getItem("fmxEconomyV2")),null);await demo.close();
     assert.deepEqual(errors,[]);
     console.log("PASS: desktop navigation, trades, invalid orders, market dispatch, pricing, institutional persistence, mobile and zero cash.");
   }finally{

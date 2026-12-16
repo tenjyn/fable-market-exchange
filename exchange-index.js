@@ -4,7 +4,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   function draw(){
     body.replaceChildren();
     const q=filter.value.trim().toLowerCase();
-    const matches=loadMarketSecurities().filter(s=>[s.code,s.name,s.sector,s.region,s.desc].join(" ").toLowerCase().includes(q));
+    const matches=activeListings(loadMarketSecurities()).filter(s=>[s.code,s.name,s.sector,s.region,s.desc].join(" ").toLowerCase().includes(q));
     for(const s of matches){
       const tr=document.createElement("tr");
       const change=(s.price/s.basePrice-1)*100;
