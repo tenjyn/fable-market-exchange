@@ -16,7 +16,7 @@ const FMXLocalDaily=(()=>{
   const r=FMXEconomy.turn(state,market,Math.random,controls,[account.holdings]),turn=state.turn,intervention=FMXGameMaster.apply(director,market,turn);
   FMXCommerce.bankTick(state.commerce.campaign,turn);
   const payments=FMXEconomy.settleAll(state,market,[{id:'local',account}],turn);for(const x of payments.local)history.push("[Turn "+turn+"] "+x.type+" "+x.code+" "+money(x.amount));
-  const interest=FMXCommerce.interest(account,turn),wages=FMXCommerce.payroll(state.commerce.campaign,account,turn);
+  const interest=FMXCommerce.interest(account,turn),wages=FMXCommerce.fundedPayroll(state.commerce.campaign,account,turn,state);
   if(interest)history.push("[Turn "+turn+"] Loan interest "+money(interest));if(wages)history.push("[Turn "+turn+"] Payroll "+money(wages));
   for(const [name,p] of Object.entries(state.profiles))for(const x of payments['npc:'+name]){p.history.push("[Turn "+turn+"] "+x.type+" "+x.code+" "+money(x.amount));p.history=p.history.slice(-50);}
   FMXRules.roll(market,turn);for(const x of market){FMXRules.safety(x);x.history[x.history.length-1]=x.price;}

@@ -50,3 +50,8 @@ Further phase-2 refinement recycles excess issuer operating capital through comm
 
 ## Living Economy phase 3
 Explicit physical cargo and destination consumption, funded shipments with freight and tariffs, regional public accounts and recycling. Preserve older history without retroactive turnover estimates. No new currency capitalization. Atlas, campaign, dashboard and almanac expose paid trade.
+
+## Living Economy phase 4
+Funded workshop production, level-based expansion, recorded business performance, controlled closure, merchant shipment competition, public cash transfers and funded legacy loans. All monetary transfers reconcile inside the modeled cash boundary, with bank desk reserve balances included separately. No new capitalization. Existing commercial activity and obligations retained.
+
+Controlled enterprise wind-down preserves wage and loan liabilities; resume or close only after required employment obligations are paid.
