@@ -112,7 +112,7 @@ const FMXCommerce=(()=>{
  // Phase V: physical goods have independent opening benchmarks, not financial face values.
  // Calibrated in cents per lot against standard recipe inputs, freight, tariff and fees.
  // Finished goods retain exposure to financial sentiment but are less volatile than shares.
- const manufacturedBenchmarks=Object.freeze({CWM:1050,CWT:1000,QLT:1300,QIA:1800,HWT:1650,CWC:1300});
+ const manufacturedBenchmarks=Object.freeze({CWM:975,CWT:1000,QLT:1300,QIA:1800,HWT:1650,CWC:1300});
  function physicalBaseCents(s){
    const benchmark=manufacturedBenchmarks[s.code];
    const opening=benchmark||Math.round((s.basePrice||s.price)*5),relative=s.price/(s.basePrice||s.price);
@@ -124,7 +124,7 @@ const FMXCommerce=(()=>{
    const r=recipes.find(x=>x.id===id),quote=market.find(s=>s.code===r?.output&&s.activeListing!==false);if(!r||!quote)throw Error("Unknown enterprise.");
    const w=c.workers[id]?.count||0,level=c.business?.[id]?.level||1,lots=r.lots*level+Math.floor(w/2),rates=taxRates[quote.region],g=state.commerce.goods;
    let inputs=0,tariff=0,freight=0;for(const [code,n] of Object.entries(r.inputs)){const x=market.find(s=>s.code===code&&s.activeListing!==false);if(!x||!g[code])throw Error("Input unavailable.");const value=spotCents(x,g[code].inventory)*n*level;inputs+=value;if(x.region!==quote.region){tariff+=Math.round(value*rates[1]);freight+=Math.round(value*.06);}}
-   const fee=cent(r.fee*setting(c.mode).fee*(1+.8*(level-1))*.75),cost=inputs+tariff+freight+fee,revenue=spotCents(quote,g[r.output]?.inventory??100)*lots,tax=Math.round(Math.max(0,revenue-cost)*rates[0]),profit=revenue-cost-tax,dailyWages=w*wage/12,setup=money(r.cost*setting(c.mode).fee);
+   const fee=cent(r.fee*setting(c.mode).fee*(1+.8*(level-1))*.8),cost=inputs+tariff+freight+fee,revenue=spotCents(quote,g[r.output]?.inventory??100)*lots,tax=Math.round(Math.max(0,revenue-cost)*rates[0]),profit=revenue-cost-tax,dailyWages=w*wage/12,setup=money(r.cost*setting(c.mode).fee);
    return {inputs:inputs/100,fee:fee/100,freight:freight/100,cost:cost/100,tariff:tariff/100,revenue:revenue/100,tax:tax/100,profit:profit/100,lots,level,dailyWages,net:money(profit/100-dailyWages),setup,payback:profit/100>dailyWages?Math.ceil(setup/(profit/100-dailyWages)):null,region:quote.region,funded:revenue<=Math.max(0,(state.issuers?.pool||0)+inputs+fee+freight-2500000)};
  }
  function fundedOperate(c,id,a,state,market){
@@ -200,7 +200,7 @@ const FMXCommerce=(()=>{
  function sharedDesk(c,reserves,id,a,action,amount){if(!desks.some(d=>d.id===id)||!Number.isFinite(reserves[id]))throw Error("Unknown bank desk.");const b=c.accounts[id];b.cash=reserves[id];try{bankDesk(c,id,a,action,amount);reserves[id]=b.cash;}finally{b.cash=0;}}
  function readClaims(storage){try{return netClaims(localCampaign(JSON.parse(storage.getItem("fmxEconomyV2")||"null")?.commerce?.campaign));}catch{return 0;}}
  function netClaims(c){return money(Object.values(c.accounts).reduce((n,b)=>n+b.deposit-b.debt,0)-Object.values(c.workers||{}).reduce((n,w)=>n+w.arrears+(w.accrued||0),0));}
- function restore(m,raw){const goods={};for(const s of m.filter(x=>["Grain","Mining","Commerce","Magical","Infrastructure"].includes(x.sector))){const v=raw?.goods?.[s.code];goods[s.code]={inventory:Number.isFinite(v?.inventory)?Math.max(0,Math.min(10000,v.inventory)):100,production:baseline(s.code).production,consumption:baseline(s.code).consumption};}if(raw?.industry!==undefined&&!validIndustry(raw.industry))throw Error('Invalid institutional workshop ledger.');return {goods,industry:structuredClone(raw?.industry||{}),treasury:fiscal(raw?.treasury),campaign:localCampaign(raw?.campaign),shipments:Array.isArray(raw?.shipments)?raw.shipments.slice(-30):[],routeState:Object.fromEntries(routes.map(r=>[r.id,raw?.routeState?.[r.id]===false?false:true]))};}
+ function restore(m,raw){const goods={};for(const s of m.filter(x=>["Grain","Mining","Commerce","Magical","Infrastructure"].includes(x.sector))){const v=raw?.goods?.[s.code];goods[s.code]={inventory:Number.isFinite(v?.inventory)?Math.max(0,Math.min(10000,v.inventory)):100,production:baseline(s.code).production,consumption:baseline(s.code).consumption};}if(raw?.industry!==undefined&&!validIndustry(raw.industry))throw Error('Invalid institutional workshop ledger.');return {goods,industry:JSON.parse(JSON.stringify(raw?.industry||{})),treasury:fiscal(raw?.treasury),campaign:localCampaign(raw?.campaign),shipments:Array.isArray(raw?.shipments)?raw.shipments.slice(-30):[],routeState:Object.fromEntries(routes.map(r=>[r.id,raw?.routeState?.[r.id]===false?false:true]))};}
  function step(state,m,rng=Math.random,legacyShip=true){
   const activeCodes=new Set(m.filter(s=>s.activeListing!==false).map(s=>s.code));for(const [code,g] of Object.entries(state.goods)){if(!activeCodes.has(code))continue;const adjust=Math.max(-4,Math.min(4,(100-g.inventory)/20));const production=g.production?Math.max(0,g.production+adjust):0;const consumption=Math.max(0,g.consumption-(g.production?0:adjust));g.inventory=Math.min(10000,Math.max(0,g.inventory+Math.round(production*(.9+.2*rng()))-Math.round(consumption*(.9+.2*rng()))));}
   state.manufacturing=manufacturing(Object.fromEntries(Object.entries(state.goods).filter(([code])=>activeCodes.has(code))));
