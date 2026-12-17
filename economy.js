@@ -70,6 +70,7 @@ const FMXEconomy = (() => {
     state.history=commerce?commerce.restoreHistory(raw?.history):[];
     if(raw?.dailyClock)state.dailyClock=raw.dailyClock;
     if(raw?.issueCaps)state.issueCaps={...raw.issueCaps};
+    if(raw?.clearing)state.clearing={...raw.clearing};
     state.turn = Number.isSafeInteger(raw?.turn) && raw.turn >= 0 && raw.turn < Number.MAX_SAFE_INTEGER - 1 ? raw.turn : 0;
     for (const name of names) {
       const old = raw?.profiles?.[name];
@@ -92,8 +93,9 @@ const FMXEconomy = (() => {
   }
   function write(storage,state) {
     // Page-local campaign objects may predate initial migration. Never overwrite persisted caps.
-    let prior;try{prior=JSON.parse(storage.getItem("fmxEconomyV2"))?.issueCaps;}catch{}
-    if(prior)state.issueCaps={...(state.issueCaps||{}),...prior};
+    let prior;try{prior=JSON.parse(storage.getItem("fmxEconomyV2"));}catch{}
+    if(prior?.issueCaps)state.issueCaps={...(state.issueCaps||{}),...prior.issueCaps};
+    if(prior?.clearing&&!state.clearing)state.clearing={...prior.clearing};
     storage.setItem("fmxEconomyV2",JSON.stringify(state));
   }
   function equity(profile,securities) {
@@ -141,6 +143,42 @@ const FMXEconomy = (() => {
     else delete profile.holdings[security.code];
     return qty;
   }
+  // Phase 1 monetary boundary: exchange and security-income clearing. Integer cents.
+  // Banking, commercial fiscal accounts and issuer profitability remain a separate subsystem.
+  const OPENING_CLEARING_CENTS=50000000, NPC_OPPORTUNITIES=4;
+  const clearingFields=["openingCents","reserveCents","buyCents","sellCents","dividendCents","couponCents","redemptionCents","issuedCents","tradeCount","units","npcOpportunities","npcTrades","day","dayTrades","dayUnits","dayTurnoverCents"];
+  function validClearing(l){
+    return !!l&&typeof l==="object"&&!Array.isArray(l)&&l.version===1&&clearingFields.every(k=>Number.isSafeInteger(l[k])&&l[k]>=0)&&l.openingCents===OPENING_CLEARING_CENTS&&l.reserveCents===l.openingCents+l.buyCents+l.issuedCents-l.sellCents-l.dividendCents-l.couponCents-l.redemptionCents&&l.npcTrades<=l.npcOpportunities&&l.npcTrades<=l.tradeCount;
+  }
+  function ensureClearing(state){
+    if(state.clearing===undefined){state.clearing={version:1,...Object.fromEntries(clearingFields.map(k=>[k,0])),openingCents:OPENING_CLEARING_CENTS,reserveCents:OPENING_CLEARING_CENTS,day:state.turn};return true;}
+    if(!validClearing(state.clearing))throw Error("Invalid exchange clearing ledger. Preserve your save and inspect accounting.");
+    return false;
+  }
+  function clearing(state){ensureClearing(state);return state.clearing;}
+  function cents(n){const c=Math.round(n*100);if(!Number.isSafeInteger(c)||c<0)throw Error("Cash transfer exceeds safe range.");return c;}
+  function resetDay(l,day){if(l.day!==day){l.day=day;l.dayTrades=0;l.dayUnits=0;l.dayTurnoverCents=0;}}
+  function recordTrade(state,security,action,qty,npc=false){
+    if(!Number.isSafeInteger(qty)||qty<1||!["buy","sell"].includes(action))throw Error("Invalid clearing trade.");
+    const l=clearing(state),n=cents(security.price*qty);resetDay(l,state.turn);
+    if(action==="sell"&&n>l.reserveCents)throw Error("Exchange cash reserve cannot fund this sale.");
+    if(action==="buy"){l.buyCents+=n;l.reserveCents+=n;}else{l.sellCents+=n;l.reserveCents-=n;}
+    l.tradeCount++;l.units+=qty;l.dayTrades++;l.dayUnits+=qty;l.dayTurnoverCents+=n;if(npc)l.npcTrades++;
+    if(!validClearing(l))throw Error("Exchange clearing invariant failed.");
+  }
+  function exchangeTrade(state,profile,security,action,requested,available=Infinity,npc=false){
+    const l=clearing(state),limit=action==="sell"?Math.floor(l.reserveCents/Math.max(1,cents(security.price))):available;
+    const qty=trade(profile,security,action,Math.min(requested,limit),available);
+    if(qty)recordTrade(state,security,action,qty,npc);return qty;
+  }
+  function settleIncome(state,account,market,turn){
+    const l=clearing(state),rows=rules.settle(account,market,turn);
+    for(const row of rows){const n=cents(row.amount),key=row.type+"Cents";if(!["dividendCents","couponCents","redemptionCents"].includes(key))throw Error("Unknown security payment.");
+      // Explicit transitional clearing issuance protects existing obligations. No silent cash creation.
+      const shortfall=Math.max(0,n-l.reserveCents);l.issuedCents+=shortfall;l.reserveCents+=shortfall;l[key]+=n;l.reserveCents-=n;
+    }
+    if(!validClearing(l))throw Error("Income clearing invariant failed.");return rows;
+  }
   function applyDispatch(securities,event) {
     const affected = securities.filter(s => s.activeListing!==false && (event.codes ? event.codes.includes(s.code) : event.region ? s.region === event.region : s.sector === event.sector));
     for (const s of affected) s.price = Math.max(1,money(s.price*event.factor));
@@ -156,37 +194,40 @@ const FMXEconomy = (() => {
       if(st.style==="contrarian"||st.style==="value")w*=Math.max(.2,1-6*change(s));
       return w;
     };
-    const reserve=openingCash*st.reserve;
+    const wealth=equity(p,securities),reserve=Math.max(openingCash*st.reserve,wealth*st.reserve);
     const buyable=securities.filter(s=>s.activeListing!==false&&npcCapacity(p,s,book[s.code])>0&&s.price<=Math.max(0,p.cash-reserve));
     const owned=securities.filter(s=>(p.holdings[s.code]||0)>0);
-    const sellChance=st.style==="momentum"?.25:st.style==="contrarian"?.45:.35;
+    const exposure=wealth>0?Math.max(0,1-p.cash/wealth):0,targetExposure=1-st.reserve;
+    const sellChance=Math.max(.12,Math.min(.85,(st.style==="momentum"?.25:st.style==="contrarian"?.45:.35)+(exposure-targetExposure)*.6));
     const sell=owned.length>0&&(!buyable.length||rng()<sellChance);
     const candidates=sell?owned:buyable;
     if(!candidates.length)return {target:securities[0],action:"buy",qty:0};
-    const weights=candidates.map(s=>sell?Math.max(.1,1/weight(s)):weight(s));
+    const weights=candidates.map(s=>{const relative=s.basePrice?s.price/s.basePrice:1,share=wealth>0?(p.holdings[s.code]||0)*s.price/wealth:0,overweight=Math.max(0,share-.12);return sell?Math.max(.1,(1/weight(s))*(1+8*overweight+Math.max(0,relative-1)*3)):weight(s)*Math.max(.15,1-4*overweight)*Math.max(.35,Math.min(1.8,2-relative));});
     let draw=rng()*weights.reduce((a,b)=>a+b,0),target=candidates.at(-1);
     for(let i=0;i<candidates.length;i++){draw-=weights[i];if(draw<0){target=candidates[i];break;}}
     const qty=Math.min(1+Math.floor(rng()*st.maxOrder),sell?p.holdings[target.code]:Math.min(npcCapacity(p,target,book[target.code]),Math.floor(Math.max(0,p.cash-reserve)/target.price)));
     return {target,action:sell?"sell":"buy",qty};
   }
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]},external=[]){
-    const book=supply(state,securities,external);state.turn++;
+    supply(state,securities,external);const ledger=clearing(state);state.turn++;resetDay(ledger,state.turn);
     if(commerce&&state.commerce)commerce.step(state.commerce,securities,rng);
     const cfg=commerce?commerce.setting(state.commerce?.campaign?.mode):{vol:1,interval:6};
     const active=names.filter(n=>state.profiles[n].status!=='inactive');
-    const name = active.length?active[Math.floor(rng()*active.length)]:names[0];
-    const p = state.profiles[name];
+    const candidates=active.slice(),trades=[],net={};
     const tradable=securities.filter(s=>active.length&&!controls.halted&&!controls.suspended.includes(s.code));
-    const order=tradable.length?chooseOrder(name,p,tradable,rng,book):{target:securities[0],action:'buy',qty:0};
-    const {target,action}=order;
-    const price=target.price;
-    const qty=trade(p,target,action,order.qty,npcCapacity(p,target,book[target.code]));
+    for(let i=0;i<NPC_OPPORTUNITIES&&candidates.length&&tradable.length;i++){
+      const name=candidates.splice(Math.min(candidates.length-1,Math.floor(rng()*candidates.length)),1)[0],p=state.profiles[name];
+      const book=supply(state,securities,external),{target,action,qty:requested}=chooseOrder(name,p,tradable,rng,book);
+      ledger.npcOpportunities++;const price=target.price,qty=exchangeTrade(state,p,target,action,requested,npcCapacity(p,target,book[target.code]),true);
+      if(!qty)continue;
+      trades.push({name,target:target.code,action,qty,price});net[target.code]=(net[target.code]||0)+(action==="buy"?qty:-qty);
+      if(rules&&target.activeListing!==false)rules.pressure(target,qty,action);
+    }
     const after=supply(state,securities,external);
-    if(rules&&qty&&target.activeListing!==false)rules.pressure(target,qty,action);
     for(const s of securities) {
       if(s.activeListing===false)continue; // preserve legacy liquidation reference; no active market repricing
       const drift = rules?rules.dailyShock(s.volatility,rng,cfg.vol):(rng()*2-1)*Math.sqrt(3)*s.volatility*cfg.vol;
-      const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
+      const pressure=Math.max(-.015,Math.min(.015,(net[s.code]||0)/4000));
       // Scarcity shifts the valuation anchor (maximum 20% premium), not the price upward every close.
       const scarce=after[s.code],scarcity=scarce?.issued?Math.max(0,1-2*scarce.available/scarce.issued)*.2:0;
       s.price = rules?rules.stabilize(s,drift+pressure+rules.fundamentals(s,rng),scarcity):Math.max(1,money(s.price*(1+drift+pressure)));
@@ -201,8 +242,8 @@ const FMXEconomy = (() => {
       s.history.push(s.price);
       if(s.history.length>1441) s.history.shift();
     }
-    return {name,target:target.code,action,qty,price,dispatch};
+    return {...(trades[0]||{name:null,target:null,action:null,qty:0,price:null}),trades,dispatch};
   }
-  return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits};
+  return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits,clearing,ensureClearing,validClearing,recordTrade,exchangeTrade,settleIncome,NPC_OPPORTUNITIES};
 })();
 if (typeof module !== "undefined") module.exports = FMXEconomy;

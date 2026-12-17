@@ -37,3 +37,6 @@ Adds fixed active issuance totaling 23,100 units; all account and NPC orders use
 
 ## v1.1 volatility calibration
 Normalize symmetric daily shocks to catalog volatility instead of using volatility as the maximum uniform draw. Scarcity changes the mean-reversion anchor (bounded 20% premium) instead of providing repeated positive drift. Keep absolute quote safety and catalog-relative valuation bounds; ordinary log moves bounded at ±22% to avoid suppressing high-volatility listings at hard difficulty. Security charts show daily rise/fall segments and observed volatility. Existing price histories, balances, finite issuance and saved holdings remain intact. The deterministic 1,000-day demonstration is regenerated with the corrected engine.
+
+## Living economy phase 1
+Four distinct institutional trading opportunities per day, improved exposure-sensitive rebalancing, bounded aggregate trade pressure, finite exchange clearing reserves and explicit income-payment issuance accounting. Player and NPC transactions use the same reserve accounting and reject unfunded sales. Legacy saves are migrated without altering existing cash or positions. Issuer-specific earnings/default, banking and commercial-fiscal integration remain separate later phases.

@@ -5,7 +5,7 @@ const FMXLocalDaily=(()=>{
  function read(){const market=loadMarketSecurities(),state=FMXEconomy.read(FMXSaveTxn.storage,market);return {market,state};}
  function close(kind,now=Date.now()){
   const {market,state}=read(),clock=FMXClock.restore(state.dailyClock,now);
-  cachedData=undefined;const migrated=FMXEconomy.ensureSupply(state,market,[loadPortfolioData().portfolio]);if(!state.dailyClock||migrated){state.dailyClock=clock;FMXEconomy.write(FMXSaveTxn.storage,state);}
+  cachedData=undefined;const migrated=FMXEconomy.ensureSupply(state,market,[loadPortfolioData().portfolio]);const monetaryMigration=FMXEconomy.ensureClearing(state);if(!state.dailyClock||migrated||monetaryMigration){state.dailyClock=clock;FMXEconomy.write(FMXSaveTxn.storage,state);}
   if(kind==="auto"&&!FMXClock.due(clock,now))return false;
   const controls=FMXRules.read(FMXSaveTxn.storage);if(controls.paused){if(kind==="manual")throw Error("Market clock paused by Game Master.");return false;}
   const director=FMXGameMaster.read(FMXSaveTxn.storage);cachedData=undefined;
@@ -15,12 +15,12 @@ const FMXLocalDaily=(()=>{
   if(!state.history.length)FMXCommerce.closeHistory(state,market,marketIndices);
   const r=FMXEconomy.turn(state,market,Math.random,controls,[account.holdings]),turn=state.turn,intervention=FMXGameMaster.apply(director,market,turn);
   FMXCommerce.bankTick(state.commerce.campaign,turn);
-  for(const x of FMXRules.settle(account,market,turn))history.push("[Turn "+turn+"] "+x.type+" "+x.code+" "+money(x.amount));
+  for(const x of FMXEconomy.settleIncome(state,account,market,turn))history.push("[Turn "+turn+"] "+x.type+" "+x.code+" "+money(x.amount));
   const interest=FMXCommerce.interest(account,turn),wages=FMXCommerce.payroll(state.commerce.campaign,account,turn);
   if(interest)history.push("[Turn "+turn+"] Loan interest "+money(interest));if(wages)history.push("[Turn "+turn+"] Payroll "+money(wages));
-  for(const p of Object.values(state.profiles).filter(p=>p.status!=="inactive"))for(const x of FMXRules.settle(p,market,turn)){p.history.push("[Turn "+turn+"] "+x.type+" "+x.code+" "+money(x.amount));p.history=p.history.slice(-50);}
+  for(const p of Object.values(state.profiles))for(const x of FMXEconomy.settleIncome(state,p,market,turn)){p.history.push("[Turn "+turn+"] "+x.type+" "+x.code+" "+money(x.amount));p.history=p.history.slice(-50);}
   FMXRules.roll(market,turn);for(const x of market){FMXRules.safety(x);x.history[x.history.length-1]=x.price;}
-  if(r.qty){const msg="🏦 "+r.name+" "+(r.action==="buy"?"buys":"sells")+" "+r.qty+" units of "+r.target+" at "+money(r.price),entry="[Turn "+turn+"] "+msg;state.profiles[r.name].history.push(entry);state.profiles[r.name].history=state.profiles[r.name].history.slice(-50);trades.push(entry);news.push(entry);}
+  for(const trade of r.trades){const r=trade;const msg="🏦 "+r.name+" "+(r.action==="buy"?"buys":"sells")+" "+r.qty+" units of "+r.target+" at "+money(r.price),entry="[Turn "+turn+"] "+msg;state.profiles[r.name].history.push(entry);state.profiles[r.name].history=state.profiles[r.name].history.slice(-50);trades.push(entry);news.push(entry);}
   if(r.dispatch)news.push("[Turn "+turn+"] "+(r.dispatch.factor>1?"💥":"📉")+" [DISPATCH] "+r.dispatch.title+". "+r.dispatch.detail+" Affected: "+r.dispatch.affected.join(", ")+".");
   for(const a of intervention.announcements)news.push("[Turn "+turn+"] "+a);
   news.push("[Turn "+turn+"] [MARKET CLOSE] "+(kind==="auto"?"Scheduled daily close "+FMXClock.day(now):"Manual test day advance"));

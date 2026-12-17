@@ -6,14 +6,14 @@ const FMXSample=(()=>{
  function build(){if(memo)return memo;const {rules,economy,commerce,analytics}=lib;let seed=271828;const rng=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
  const market=lib.SECURITIES.filter(s=>s.activeListing!==false).map(s=>rules.restore({...s,basePrice:s.price,history:[s.price]},null)),state=economy.restore(null,market),a={cash:1000,holdings:{},bank:commerce.bank(),lastIncomeTurn:0,equityHistory:[]},costs={},tradeHistory=[],news=[];
  const money=rules.money;
- function trade(s,side,qty){const owned=a.holdings[s.code]||0,n=economy.trade(a,s,side,qty,economy.supply(state,market,[a.holdings])[s.code].available);if(!n)return;if(side==="buy")costs[s.code]=((costs[s.code]||0)*owned+n*s.price)/(owned+n);else if(!a.holdings[s.code])delete costs[s.code];rules.pressure(s,n,side);tradeHistory.push("[Day "+state.turn+"] "+side+" "+n+" "+s.code+" at ₥"+s.price.toFixed(2));}
+ function trade(s,side,qty){const owned=a.holdings[s.code]||0,n=economy.exchangeTrade(state,a,s,side,qty,economy.supply(state,market,[a.holdings])[s.code].available);if(!n)return;if(side==="buy")costs[s.code]=((costs[s.code]||0)*owned+n*s.price)/(owned+n);else if(!a.holdings[s.code])delete costs[s.code];rules.pressure(s,n,side);tradeHistory.push("[Day "+state.turn+"] "+side+" "+n+" "+s.code+" at ₥"+s.price.toFixed(2));}
  analytics.record(a,market,0);commerce.closeHistory(state,market,lib.marketIndices);
  // Start with a small diversified account; continue a deterministic, occasional trading policy.
  for(const code of ["WHT","CWT","HMP","ALC"])trade(market.find(s=>s.code===code),"buy",1);
  for(let t=1;t<=1000;t++){
   const result=economy.turn(state,market,rng,undefined,[a.holdings]);if(result.dispatch)news.push('[Day '+t+'] [DISPATCH] '+result.dispatch.title+'. '+result.dispatch.detail);
-  for(const r of rules.settle(a,market,t)){tradeHistory.push("[Day "+t+"] "+r.type+" "+r.code+" ₥"+r.amount.toFixed(2));if(!a.holdings[r.code])delete costs[r.code];}
-  for(const p of Object.values(state.profiles))rules.settle(p,market,t);
+  for(const r of economy.settleIncome(state,a,market,t)){tradeHistory.push("[Day "+t+"] "+r.type+" "+r.code+" ₥"+r.amount.toFixed(2));if(!a.holdings[r.code])delete costs[r.code];}
+  for(const p of Object.values(state.profiles))economy.settleIncome(state,p,market,t);
   rules.roll(market,t);for(const s of market){rules.safety(s);s.history[s.history.length-1]=s.price;}
   if(t%9===0){const held=market.filter(s=>a.holdings[s.code]);if(held.length&&rng()<.55)trade(held[Math.floor(rng()*held.length)],"sell",1);const candidates=market.filter(s=>s.activeListing!==false&&s.price<=a.cash*.55&&s.price>=5);if(candidates.length)trade(candidates[Math.floor(rng()*candidates.length)],"buy",1);}
   analytics.record(a,market,t);commerce.closeHistory(state,market,lib.marketIndices);
