@@ -185,7 +185,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     assert.ok(await small.locator("#productDropdown").isVisible());
     assert.ok(await small.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile page overflows horizontally");
     await small.locator("#productDropdown").selectOption("OBL");
-    await small.evaluate(()=>{const p=JSON.parse(localStorage.getItem("fablePortfolio")||"{\"portfolio\":{},\"tradeHistory\":[]}"),q=JSON.parse(localStorage.getItem("securitiesData")).find(x=>x.code==="OBL");p.marks=FMXRules.money(FMXRules.executionPrice(q,"buy")*5);localStorage.setItem("fablePortfolio",JSON.stringify(p));});await small.reload();await small.locator("#productDropdown").selectOption("OBL");await small.locator("#tradeQty").fill("5");
+    await small.evaluate(()=>{const p=JSON.parse(localStorage.getItem("fablePortfolio")||"{\"portfolio\":{},\"tradeHistory\":[]}"),q=loadMarketSecurities().find(x=>x.code==="OBL");p.marks=FMXRules.money(FMXRules.executionPrice(q,"buy")*5);localStorage.setItem("fablePortfolio",JSON.stringify(p));});await small.reload();await small.locator("#productDropdown").selectOption("OBL");await small.locator("#tradeQty").fill("5");
     await small.locator("#buyButton").click();await small.waitForFunction(()=>JSON.parse(localStorage.getItem("fablePortfolio")||"{}").marks===0);
     assert.equal(await small.locator("#marksDisplay").innerText(),"₥0.00");
     await small.reload();
