@@ -175,7 +175,6 @@ const FMXEconomy = (() => {
       if(x.cash!==x.openingCash+x.revenue-x.expense-x.dividends-x.couponIn+x.couponOut||x.principal!==x.openingPrincipal+x.principalIn-x.principalOut-x.redemptions||x.coupon!==x.openingCoupon+x.couponIn-x.couponOut-x.coupons)return false;
       if(x.kind==="share"&&[x.principal,x.coupon,x.openingPrincipal,x.openingCoupon,x.principalIn,x.principalOut,x.couponIn,x.couponOut,x.redemptions,x.coupons].some(Boolean))return false;
       if(x.kind==="bond"&&x.dividends)return false;
-      if(x.dividends>Math.max(0,x.revenue-x.expense))return false;
       revenue+=x.revenue;expense+=x.expense;
     }
     return Number.isSafeInteger(revenue)&&Number.isSafeInteger(expense)&&v.pool===v.openingPool-revenue+expense;
