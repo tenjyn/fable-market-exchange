@@ -171,7 +171,7 @@ const FMXEconomy = (() => {
     if(!v||v.version!==1||!Number.isSafeInteger(v.settledThrough)||v.settledThrough<0||v.openingPool!==COMMERCIAL_OPENING||!['exchangeReceipts','npcExpenses'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)||!Number.isSafeInteger(v.pool)||v.pool<0||!v.rows||typeof v.rows!=="object"||Array.isArray(v.rows))return false;
     let revenue=0,expense=0;
     for(const [code,x] of Object.entries(v.rows)){
-      if(!/^[A-Z0-9]{2,5}$/.test(code)||!x||!["bond","share"].includes(x.kind)||!issuerFields.every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)||x.faceCents<1||x.couponPerUnitCents<1)return false;
+      if(!/^[A-Z0-9]{2,5}$/.test(code)||!x||!["bond","share"].includes(x.kind)||!issuerFields.every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)||!Number.isSafeInteger(x.reinvested??0)||(x.reinvested??0)<0||(x.reinvested??0)>x.expense||x.faceCents<1||x.couponPerUnitCents<1)return false;
       if(x.cash!==x.openingCash+x.revenue-x.expense-x.dividends-x.couponIn+x.couponOut||x.principal!==x.openingPrincipal+x.principalIn-x.principalOut-x.redemptions||x.coupon!==x.openingCoupon+x.couponIn-x.couponOut-x.coupons)return false;
       if(x.kind==="share"&&[x.principal,x.coupon,x.openingPrincipal,x.openingCoupon,x.principalIn,x.principalOut,x.couponIn,x.couponOut,x.redemptions,x.coupons].some(Boolean))return false;
       if(x.kind==="bond"&&x.dividends)return false;
@@ -196,7 +196,7 @@ const FMXEconomy = (() => {
     }
     return Object.keys(v.rows).every(code=>market.some(s=>s.code===code&&rules.terms(s).rate));
   }
-  function issuerTotals(state){const v=state.issuers;if(!v)return null;const rows=Object.values(v.rows),sum=k=>rows.reduce((n,x)=>n+x[k],0);return {opening:v.openingPool+sum("openingCash")+sum("openingPrincipal")+sum("openingCoupon"),pool:v.pool,exchangeReceipts:v.exchangeReceipts,npcExpenses:v.npcExpenses,operating:sum("cash"),principal:sum("principal"),couponReserve:sum("coupon"),dividends:sum("dividends"),coupons:sum("coupons"),redemptions:sum("redemptions"),cash:v.pool+sum("cash")+sum("principal")+sum("coupon")};}
+  function issuerTotals(state){const v=state.issuers;if(!v)return null;const rows=Object.values(v.rows),sum=k=>rows.reduce((n,x)=>n+x[k],0);return {opening:v.openingPool+sum("openingCash")+sum("openingPrincipal")+sum("openingCoupon"),pool:v.pool,exchangeReceipts:v.exchangeReceipts,npcExpenses:v.npcExpenses,reinvested:rows.reduce((n,x)=>n+(x.reinvested||0),0),revenue:sum("revenue"),operating:sum("cash"),principal:sum("principal"),couponReserve:sum("coupon"),dividends:sum("dividends"),coupons:sum("coupons"),redemptions:sum("redemptions"),cash:v.pool+sum("cash")+sum("principal")+sum("coupon")};}
   function tradeCapacity(state,s,action){
     const l=clearing(state),x=state.issuers?.rows[s.code],price=cents(s.price);
     if(rules.terms(s).term&&!x)throw Error("Bond issuer reserves have not been initialized.");
@@ -233,8 +233,12 @@ const FMXEconomy = (() => {
     const v=state.issuers;
     // A finite commercial counterparty buys modeled issuer services; operating costs
     // return cash to it. Demand and supply influence margin. This is not yet a goods-sale ledger.
-    const eligible=market.filter(s=>s.activeListing!==false&&v.rows[s.code]),budget=Math.floor(v.pool/Math.max(1,eligible.length));
-    for(const s of eligible){const x=v.rows[s.code],d=Math.max(.65,Math.min(1.35,(s.demand||100)/100)),marginCost=Math.max(.65,Math.min(1.15,.90+((s.supply||100)-(s.demand||100))/250)),revenue=Math.min(budget,Math.round(x.faceCents*(s.issuedUnits||1000)*.001*d)),cost=Math.min(x.cash+revenue,Math.round(revenue*marginCost));v.pool-=revenue;v.pool+=cost;x.cash+=revenue-cost;x.revenue+=revenue;x.expense+=cost;}
+    const eligible=market.filter(s=>s.activeListing!==false&&v.rows[s.code]),budget=Math.floor(Math.max(0,v.pool-2500000)/Math.max(1,eligible.length));
+    for(const s of eligible){const x=v.rows[s.code],d=Math.max(.65,Math.min(1.35,(s.demand||100)/100)),marginCost=Math.max(.65,Math.min(1.15,.90+((s.supply||100)-(s.demand||100))/250)),revenue=Math.min(budget,Math.round(x.faceCents*(s.issuedUnits||1000)*.001*d)),cost=Math.min(x.cash+revenue,Math.round(revenue*marginCost));v.pool-=revenue;v.pool+=cost;x.cash+=revenue-cost;x.revenue+=revenue;x.expense+=cost;
+      // Surplus working capital is reinvested in commercial services and infrastructure.
+      // Do not touch earmarked principal or coupons, or operating capital below target.
+      const excess=Math.max(0,x.cash-Math.round(x.openingCash*1.25)),reinvestment=Math.min(50000,Math.floor(excess*.05));x.cash-=reinvestment;x.expense+=reinvestment;x.reinvested=(x.reinvested||0)+reinvestment;v.pool+=reinvestment;
+    }
   }
   function settleAll(state,market,externalAccounts=[],turn=state.turn){
     const external=externalAccounts.map(x=>x.account.holdings),accounts=[...Object.entries(state.profiles).map(([name,account])=>({id:"npc:"+name,account})),...externalAccounts];
