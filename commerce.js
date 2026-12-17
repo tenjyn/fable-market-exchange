@@ -11,6 +11,50 @@ const FMXCommerce=(()=>{
  const routes=[
  ["Commonwealth","Grand Duchy of Harm’s Way","Infrastructure",24],["Commonwealth","Sandust Republic","Grain",18],["Frog Kingdoms","Commonwealth","Grain",14],["Seldenia","Evergolds and Silvershaes","Commerce",20],["Leviathan Waste","Grand Duchy of Harm’s Way","Infrastructure",16],["Thirty Thousand Baronies","Quella","Mining",12],["Quella","Quellia","Commerce",10],["Evergolds and Silvershaes","Sandust Republic","Commerce",15],["Quellia","Evergolds and Silvershaes","Magical",10]
  ].map(([from,to,sector,capacity],i)=>({id:"R"+(i+1),from,to,sector,capacity}));
+ // Existing route IDs retained; physical cargo is not a financial unit.
+ const cargoCodes=["CWT","WHT","FGR","HMP","LWI","QLI","QLT","SST","QIA"],freightRates=[.07,.08,.06,.12,.10,.08,.06,.12,.14];
+ const physicalRoutes=routes.map((r,i)=>({...r,from:i===5?r.to:r.from,to:i===5?r.from:r.to,code:cargoCodes[i],freightRate:freightRates[i],offset:i}));
+ const regionalFields=["goodsReceipts","freightReceipts","tariffReceipts","producerCash","carrierCash","treasuryCash","producerSpent","carrierSpent","publicSpent","importPayments","importedLots","exportedLots","issuerReceipts"];
+ const routeFields=["inventory","lots","consumed","unmet","shipments","goodsCents","freightCents","tariffCents","issuerCents"];
+ const zeroFields=keys=>Object.fromEntries(keys.map(k=>[k,0]));
+ const nonnegative=(v,keys)=>v&&keys.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0);
+ function createRegional(turn){return {version:1,started:turn,through:turn,regions:Object.fromEntries(Object.keys(taxRates).map(r=>[r,zeroFields(regionalFields)])),routes:Object.fromEntries(physicalRoutes.map(r=>[r.id,zeroFields(routeFields)]))};}
+ function regionalTotals(reg){if(!reg)return null;const regions=Object.values(reg.regions),routes=Object.values(reg.routes),sum=(rows,k)=>rows.reduce((n,r)=>n+r[k],0),goods=sum(routes,"goodsCents"),freight=sum(routes,"freightCents"),tariffs=sum(routes,"tariffCents"),issuer=sum(routes,"issuerCents"),recycled=sum(regions,"producerSpent")+sum(regions,"carrierSpent")+sum(regions,"publicSpent");return {goods,freight,tariffs,gross:goods+freight+tariffs,issuer,recycled,cash:sum(regions,"producerCash")+sum(regions,"carrierCash")+sum(regions,"treasuryCash"),treasury:sum(regions,"treasuryCash"),lots:sum(routes,"lots"),imports:sum(routes,"inventory"),consumed:sum(routes,"consumed"),unmet:sum(routes,"unmet"),shipments:sum(routes,"shipments")};}
+ function validRegional(reg){
+   if(!reg||reg.version!==1||!nonnegative(reg,["started","through"])||reg.through<reg.started||!reg.regions||!reg.routes||Object.keys(reg.regions).length!==Object.keys(taxRates).length||Object.keys(reg.routes).length!==physicalRoutes.length)return false;
+   for(const r of physicalRoutes){const x=reg.routes[r.id];if(!nonnegative(x,routeFields)||x.inventory!==x.lots-x.consumed||x.inventory>r.capacity||x.issuerCents>x.goodsCents||x.shipments>x.lots)return false;}
+   for(const name of Object.keys(taxRates)){
+     const x=reg.regions[name];if(!nonnegative(x,regionalFields)||x.producerCash!==x.goodsReceipts-x.producerSpent||x.carrierCash!==x.freightReceipts-x.carrierSpent||x.treasuryCash!==x.tariffReceipts-x.publicSpent)return false;
+     const outgoing=physicalRoutes.filter(r=>r.from===name).map(r=>reg.routes[r.id]),incoming=physicalRoutes.filter(r=>r.to===name).map(r=>reg.routes[r.id]),sum=(xs,k)=>xs.reduce((n,r)=>n+r[k],0);
+     if(x.goodsReceipts!==sum(outgoing,"goodsCents")-sum(outgoing,"issuerCents")||x.issuerReceipts!==sum(outgoing,"issuerCents")||x.freightReceipts!==sum(outgoing,"freightCents")||x.tariffReceipts!==sum(incoming,"tariffCents")||x.importPayments!==sum(incoming,"goodsCents")+sum(incoming,"freightCents")+sum(incoming,"tariffCents")||x.importedLots!==sum(incoming,"lots")||x.exportedLots!==sum(outgoing,"lots"))return false;
+   }
+   const t=regionalTotals(reg);return Object.values(t).every(n=>Number.isSafeInteger(n)&&n>=0)&&t.gross-t.issuer-t.recycled===t.cash;
+ }
+ function paidShipments(state,market,issuer,turn){
+   const reg=issuer.regional||(issuer.regional=createRegional(turn-1));
+   if(!validRegional(reg)||reg.through!==turn-1)throw Error("Regional trade ledger requires a consecutive close.");
+   state.shipments=[];
+   for(const acct of Object.values(reg.regions))for(const [balance,spent,rate] of [["producerCash","producerSpent",.20],["carrierCash","carrierSpent",.20],["treasuryCash","publicSpent",turn%12===0?.25:0]]){
+       const n=Math.floor(acct[balance]*rate);acct[balance]-=n;acct[spent]+=n;issuer.pool+=n;
+   }
+   for(const r of physicalRoutes){
+     const cargo=market.find(s=>s.code===r.code&&s.activeListing!==false&&s.region===r.from),goods=state.goods[r.code],x=reg.routes[r.id];if(!cargo||!goods)continue;
+     const demand=1+Number((turn+r.offset)%5===0),consumed=Math.min(demand,x.inventory);
+     x.inventory-=consumed;x.consumed+=consumed;x.unmet+=demand-consumed;
+     if(!state.routeState[r.id]||turn%12!==r.offset)continue;
+     const base=Math.max(1,Math.round(lotPrice(cargo)*100)),scarcity=Math.max(.85,Math.min(1.25,1+(100-goods.inventory)/200)),unit=Math.max(1,Math.round(base*scarcity)),freight=Math.max(1,Math.round(unit*r.freightRate)),tariff=Math.round(unit*(taxRates[r.to]?.[1]||0)),all=unit+freight+tariff;
+     const qty=Math.floor(Math.max(0,Math.min(r.capacity,goods.inventory-70,r.capacity-x.inventory,Math.floor(Math.max(0,issuer.pool-2500000)/all))));
+     if(!qty)continue;
+     const source=reg.regions[r.from],dest=reg.regions[r.to],goodsCents=qty*unit,freightCents=qty*freight,tariffCents=qty*tariff,total=goodsCents+freightCents+tariffCents,company=issuer.rows[cargo.code]?.kind==="share"?issuer.rows[cargo.code]:null,issuerCents=company?goodsCents:0;
+     issuer.pool-=total;goods.inventory-=qty;x.inventory+=qty;x.lots+=qty;x.shipments++;x.goodsCents+=goodsCents;x.freightCents+=freightCents;x.tariffCents+=tariffCents;x.issuerCents+=issuerCents;
+     if(company){company.revenue+=goodsCents;company.cash+=goodsCents;source.issuerReceipts+=goodsCents;}else{source.goodsReceipts+=goodsCents;source.producerCash+=goodsCents;}
+     source.freightReceipts+=freightCents;source.carrierCash+=freightCents;source.exportedLots+=qty;
+     dest.tariffReceipts+=tariffCents;dest.treasuryCash+=tariffCents;dest.importPayments+=total;dest.importedLots+=qty;
+     cargo.supply=Math.max(25,Math.min(250,goods.inventory));cargo.demand=Math.max(25,Math.min(250,(cargo.demand||100)+Math.min(8,qty*.4)));
+     state.shipments.push({route:r.id,from:cargo.code,to:cargo.code,code:cargo.code,fromRegion:r.from,toRegion:r.to,qty,goodsCents,freightCents,tariffCents,totalCents:total,turn,basis:"paid-regional-v1"});
+   }
+   reg.through=turn;if(!validRegional(reg))throw Error("Regional cash or cargo invariant failed.");return state.shipments;
+ }
  const recipes=[
  {id:"mill",name:"Milling house",inputs:{WHT:2},output:"CWM",lots:3,cost:120,fee:8},
  {id:"textile",name:"Textile workshop",inputs:{HMP:2},output:"CWT",lots:3,cost:160,fee:10},
@@ -48,10 +92,10 @@ const FMXCommerce=(()=>{
  function readClaims(storage){try{return netClaims(localCampaign(JSON.parse(storage.getItem("fmxEconomyV2")||"null")?.commerce?.campaign));}catch{return 0;}}
  function netClaims(c){return money(Object.values(c.accounts).reduce((n,b)=>n+b.deposit-b.debt,0)-Object.values(c.workers||{}).reduce((n,w)=>n+w.arrears+(w.accrued||0),0));}
  function restore(m,raw){const goods={};for(const s of m.filter(x=>["Grain","Mining","Commerce","Magical","Infrastructure"].includes(x.sector))){const v=raw?.goods?.[s.code];goods[s.code]={inventory:Number.isFinite(v?.inventory)?Math.max(0,Math.min(10000,v.inventory)):100,production:baseline(s.code).production,consumption:baseline(s.code).consumption};}return {goods,treasury:fiscal(raw?.treasury),campaign:localCampaign(raw?.campaign),shipments:Array.isArray(raw?.shipments)?raw.shipments.slice(-30):[],routeState:Object.fromEntries(routes.map(r=>[r.id,raw?.routeState?.[r.id]===false?false:true]))};}
- function step(state,m,rng=Math.random){
+ function step(state,m,rng=Math.random,legacyShip=true){
   const activeCodes=new Set(m.filter(s=>s.activeListing!==false).map(s=>s.code));for(const [code,g] of Object.entries(state.goods)){if(!activeCodes.has(code))continue;const adjust=Math.max(-4,Math.min(4,(100-g.inventory)/20));const production=g.production?Math.max(0,g.production+adjust):0;const consumption=Math.max(0,g.consumption-(g.production?0:adjust));g.inventory=Math.min(10000,Math.max(0,g.inventory+Math.round(production*(.9+.2*rng()))-Math.round(consumption*(.9+.2*rng()))));}
   state.manufacturing=manufacturing(Object.fromEntries(Object.entries(state.goods).filter(([code])=>activeCodes.has(code))));
-  ship(state,m);
+  if(legacyShip)ship(state,m);else state.shipments=[];
   for(const s of m){const g=state.goods[s.code];if(!g||s.activeListing===false)continue;s.supply=Math.max(25,Math.min(250,g.inventory));s.demand=Math.max(25,Math.min(250,(s.demand||100)*.85+15));}
  }
  function ship(state,m){m=m.filter(s=>s.activeListing!==false);state.shipments=[];
@@ -71,5 +115,5 @@ const FMXCommerce=(()=>{
   b.cash=money(b.cash+a.cash);for(const [code,qty] of Object.entries(a.holdings))b.holdings[code]=(b.holdings[code]||0)+qty;
   a.cash=0;a.holdings={};a.status="inactive";a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
  }
- return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
+ return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
