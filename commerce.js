@@ -52,7 +52,7 @@ const FMXCommerce=(()=>{
      const demand=1+Number((turn+r.offset)%5===0),consumed=Math.min(demand,x.inventory);
      x.inventory-=consumed;x.consumed+=consumed;x.unmet+=demand-consumed;
      if(!state.routeState[r.id]||turn%12!==r.offset)continue;
-     const base=Math.max(1,Math.round(lotPrice(cargo)*100)),scarcity=Math.max(.85,Math.min(1.25,1+(100-goods.inventory)/200)),unit=Math.max(1,Math.round(base*scarcity)),freight=Math.max(1,Math.round(unit*r.freightRate)),tariff=Math.round(unit*(taxRates[r.to]?.[1]||0)),all=unit+freight+tariff;
+     const unit=spotCents(cargo,goods.inventory),freight=Math.max(1,Math.round(unit*r.freightRate)),tariff=Math.round(unit*(taxRates[r.to]?.[1]||0)),all=unit+freight+tariff;
      const qty=Math.floor(Math.max(0,Math.min(r.capacity,goods.inventory-70,r.capacity-x.inventory,Math.floor(Math.max(0,issuer.pool-2500000)/all))));
      if(!qty)continue;
      dispatchCargo(state,issuer,reg,r,cargo,goods,x,qty,unit,freight,tariff,turn);
@@ -109,7 +109,17 @@ const FMXCommerce=(()=>{
  function outflow(issuer,key,n){if(n>Math.max(0,issuer.pool-2500000))throw Error("Commercial buyer has insufficient funded liquidity.");const v=ledger(issuer);v[key]+=n;v.poolOut+=n;issuer.pool-=n;}
  function publicReceipt(issuer,region,tax,tariff){const v=ledger(issuer),x=v.public[region];if(!x)throw Error("Unknown tax jurisdiction.");x.tax+=tax;x.tariff+=tariff;x.cash+=tax+tariff;v.taxes+=tax;v.tariffs+=tariff;}
  function recycleEnterprise(issuer,turn){const v=issuer.enterprise;if(!v||turn%12!==0)return;for(const x of Object.values(v.public)){const n=Math.floor(x.cash*.25);x.cash-=n;x.spent+=n;v.publicSpent+=n;issuer.pool+=n;}}
- function spotCents(s,inventory){return Math.max(1,Math.round(lotPrice(s)*100*Math.max(.85,Math.min(1.35,1+(100-inventory)/200))));}
+ // Phase V: physical goods have independent opening benchmarks, not financial face values.
+ // Calibrated in cents per lot against standard recipe inputs, freight, tariff and fees.
+ // Finished goods retain exposure to financial sentiment but are less volatile than shares.
+ const manufacturedBenchmarks=Object.freeze({CWM:900,CWT:1000,QLT:1300,QIA:1800,HWT:1650,CWC:1300});
+ function physicalBaseCents(s){
+   const benchmark=manufacturedBenchmarks[s.code];
+   if(!benchmark)return Math.max(1,Math.round(lotPrice(s)*100));
+   const relative=s.price/(s.basePrice||s.price);
+   return Math.max(1,Math.round(benchmark*Math.max(.55,Math.min(1.8,Math.sqrt(relative)))));
+ }
+ function spotCents(s,inventory){const floor=manufacturedBenchmarks[s.code] ? .65 : .85;return Math.max(1,Math.round(physicalBaseCents(s)*Math.max(floor,Math.min(1.35,1+(100-inventory)/200))));}
  function fundedEstimate(c,id,market,state){
    const r=recipes.find(x=>x.id===id),quote=market.find(s=>s.code===r?.output&&s.activeListing!==false);if(!r||!quote)throw Error("Unknown enterprise.");
    const w=c.workers[id]?.count||0,level=c.business?.[id]?.level||1,lots=r.lots*level+Math.floor(w/2),rates=taxRates[quote.region],g=state.commerce.goods;
@@ -146,7 +156,7 @@ const FMXCommerce=(()=>{
    const r=physicalRoutes.find(x=>x.id===id),issuer=state.issuers,reg=issuer?.regional,cargo=market.find(s=>s.code===r?.code&&s.activeListing!==false),g=state.commerce.goods[r?.code];if(!r||!cargo||!g)throw Error("Unknown merchant route.");const stock=reg?.routes[id]?.inventory||0;
    const unit=spotCents(cargo,g.inventory),freight=Math.max(1,Math.round(unit*r.freightRate)),tariff=Math.round(unit*taxRates[r.to][1]),cost=unit+freight+tariff;
    // Destination bids rise when imported stock is scarce. Price spread can be negative.
-   const sale=Math.max(1,Math.round(lotPrice(cargo)*100*(1.05+.65*(1-stock/r.capacity)))),max=state.commerce.routeState[id]?Math.floor(Math.max(0,Math.min(r.capacity-stock,g.inventory-70,r.capacity-(state.commerce.shipments||[]).filter(x=>x.route===id&&x.turn===state.turn).reduce((n,x)=>n+x.qty,0),Math.floor(Math.max(0,(issuer?.pool||0)-2500000)/sale)))):0;
+   const sale=Math.max(1,Math.round(physicalBaseCents(cargo)*(1.05+.65*(1-stock/r.capacity)))),max=state.commerce.routeState[id]?Math.floor(Math.max(0,Math.min(r.capacity-stock,g.inventory-70,r.capacity-(state.commerce.shipments||[]).filter(x=>x.route===id&&x.turn===state.turn).reduce((n,x)=>n+x.qty,0),Math.floor(Math.max(0,(issuer?.pool||0)-2500000)/sale)))):0;
    return {route:r,unit,freight,tariff,cost,sale,max,stock};
  }
  function merchantTrade(c,a,state,market,id,qty){
@@ -188,5 +198,5 @@ const FMXCommerce=(()=>{
   b.cash=money(b.cash+a.cash);for(const [code,qty] of Object.entries(a.holdings))b.holdings[code]=(b.holdings[code]||0)+qty;
   a.cash=0;a.holdings={};a.status="inactive";a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
  }
- return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
+ return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,physicalBaseCents,spotCents,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
