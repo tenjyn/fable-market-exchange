@@ -112,19 +112,19 @@ const FMXCommerce=(()=>{
  // Phase V: physical goods have independent opening benchmarks, not financial face values.
  // Calibrated in cents per lot against standard recipe inputs, freight, tariff and fees.
  // Finished goods retain exposure to financial sentiment but are less volatile than shares.
- const manufacturedBenchmarks=Object.freeze({CWM:900,CWT:1000,QLT:1300,QIA:1800,HWT:1650,CWC:1300});
+ const manufacturedBenchmarks=Object.freeze({CWM:1050,CWT:1000,QLT:1300,QIA:1800,HWT:1650,CWC:1300});
  function physicalBaseCents(s){
    const benchmark=manufacturedBenchmarks[s.code];
-   if(!benchmark)return Math.max(1,Math.round(lotPrice(s)*100));
-   const relative=s.price/(s.basePrice||s.price);
-   return Math.max(1,Math.round(benchmark*Math.max(.55,Math.min(1.8,Math.sqrt(relative)))));
+   const opening=benchmark||Math.round((s.basePrice||s.price)*5),relative=s.price/(s.basePrice||s.price);
+   // Both raw and finished goods respond to sentiment, but physical prices are less volatile.
+   return Math.max(1,Math.round(opening*Math.max(.55,Math.min(1.8,Math.pow(relative,benchmark ? .25 : .5)))));
  }
  function spotCents(s,inventory){const floor=manufacturedBenchmarks[s.code] ? .65 : .85;return Math.max(1,Math.round(physicalBaseCents(s)*Math.max(floor,Math.min(1.35,1+(100-inventory)/200))));}
  function fundedEstimate(c,id,market,state){
    const r=recipes.find(x=>x.id===id),quote=market.find(s=>s.code===r?.output&&s.activeListing!==false);if(!r||!quote)throw Error("Unknown enterprise.");
    const w=c.workers[id]?.count||0,level=c.business?.[id]?.level||1,lots=r.lots*level+Math.floor(w/2),rates=taxRates[quote.region],g=state.commerce.goods;
    let inputs=0,tariff=0,freight=0;for(const [code,n] of Object.entries(r.inputs)){const x=market.find(s=>s.code===code&&s.activeListing!==false);if(!x||!g[code])throw Error("Input unavailable.");const value=spotCents(x,g[code].inventory)*n*level;inputs+=value;if(x.region!==quote.region){tariff+=Math.round(value*rates[1]);freight+=Math.round(value*.06);}}
-   const fee=cent(r.fee*setting(c.mode).fee*level),cost=inputs+tariff+freight+fee,revenue=spotCents(quote,g[r.output]?.inventory??100)*lots,tax=Math.round(Math.max(0,revenue-cost)*rates[0]),profit=revenue-cost-tax,dailyWages=w*wage/12,setup=money(r.cost*setting(c.mode).fee);
+   const fee=cent(r.fee*setting(c.mode).fee*(1+.8*(level-1))*.75),cost=inputs+tariff+freight+fee,revenue=spotCents(quote,g[r.output]?.inventory??100)*lots,tax=Math.round(Math.max(0,revenue-cost)*rates[0]),profit=revenue-cost-tax,dailyWages=w*wage/12,setup=money(r.cost*setting(c.mode).fee);
    return {inputs:inputs/100,fee:fee/100,freight:freight/100,cost:cost/100,tariff:tariff/100,revenue:revenue/100,tax:tax/100,profit:profit/100,lots,level,dailyWages,net:money(profit/100-dailyWages),setup,payback:profit/100>dailyWages?Math.ceil(setup/(profit/100-dailyWages)):null,region:quote.region,funded:revenue<=Math.max(0,(state.issuers?.pool||0)+inputs+fee+freight-2500000)};
  }
  function fundedOperate(c,id,a,state,market){
