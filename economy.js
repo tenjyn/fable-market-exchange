@@ -291,7 +291,7 @@ const FMXEconomy = (() => {
   }
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]},external=[]){
     supply(state,securities,external);const ledger=clearing(state);ensureIssuers(state,securities,external);if(state.issuers.settledThrough!==state.turn||!checkIssuers(state,securities,external))throw Error('Previous issuer close not settled.');state.turn++;resetDay(ledger,state.turn);
-    if(commerce&&state.commerce)commerce.step(state.commerce,securities,rng,false);
+    if(commerce&&state.commerce){commerce.step(state.commerce,securities,rng,false);commerce.industryStep(state,securities,controls);}
     const cfg=commerce?commerce.setting(state.commerce?.campaign?.mode):{vol:1,interval:6};
     const active=names.filter(n=>state.profiles[n].status!=='inactive');
     const candidates=active.slice(),trades=[],net={};
