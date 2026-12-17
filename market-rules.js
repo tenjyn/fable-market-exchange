@@ -8,7 +8,11 @@ const FMXRules=(()=>{
  function pressure(s,qty,action){s.demand=clamp((s.demand||100)+(action==="buy"?1:-1)*qty*.35);}
  function fundamentals(s,rng){s.supply=clamp(100+((s.supply||100)-100)*.94+(rng()-.5)*4);s.demand=clamp(100+((s.demand||100)-100)*.94+(rng()-.5)*4);return Math.max(-.008,Math.min(.008,(s.demand-s.supply)/5000));}
  // Normal closes mean-revert in log space; GM interventions are subsequently bounded by the absolute safety range.
- function stabilize(s,move=0){const anchor=s.basePrice||s.price||1,log=Math.log(Math.max(1,s.price)/anchor),step=Math.max(-.12,Math.min(.12,move-.055*log));return money(Math.max(1,Math.min(anchor*8,Math.max(anchor*.15,s.price*Math.exp(step)))));}
+ // Uniform shocks have variance 1/3 on [-1,1]. Normalize to unit variance so
+ // the catalog volatility denotes the standard deviation of ordinary daily log shocks.
+ function dailyShock(volatility,rng=Math.random,scale=1){return (rng()*2-1)*Math.sqrt(3)*volatility*scale;}
+ function stabilize(s,move=0,scarcityPremium=0){const base=s.basePrice||s.price||1,anchor=base*(1+Math.max(0,Math.min(.2,scarcityPremium))),log=Math.log(Math.max(1,s.price)/anchor),step=Math.max(-.22,Math.min(.22,move-.055*log));return money(Math.max(1,Math.min(base*8,Math.max(base*.15,s.price*Math.exp(step)))));}
+ function observedVolatility(s,days=90){const h=(s.history||[]).slice(-(days+1)),r=[];let up=0,down=0,flat=0;for(let i=1;i<h.length;i++){if(!(h[i]>0&&h[i-1]>0))continue;const d=Math.log(h[i]/h[i-1]);r.push(d);if(d>0)up++;else if(d<0)down++;else flat++;}const mean=r.reduce((a,b)=>a+b,0)/Math.max(1,r.length),sd=r.length>1?Math.sqrt(r.reduce((a,b)=>a+(b-mean)**2,0)/(r.length-1)):null;return {observations:r.length,up,down,flat,sd};}
  function safety(s){s.price=money(Math.max(1,Math.min(1e9,s.price)));return s.price;}
  function read(storage){const raw=storage.getItem(key);if(raw===null)return {paused:false,halted:false,suspended:[],audit:[]};const v=JSON.parse(raw);if(typeof v.paused!=="boolean"||typeof v.halted!=="boolean"||!Array.isArray(v.suspended)||!Array.isArray(v.audit))throw Error("Invalid emergency control ledger");return v;}
  function blocked(c,code){return c.halted||c.suspended.includes(code);}
@@ -25,6 +29,6 @@ const FMXRules=(()=>{
   }return records;
  }
  function roll(market,turn){for(const s of market)if(terms(s).term&&turn>0&&turn%terms(s).term===0)s.price=s.basePrice||s.price;}
- return {key,money,terms,restore,pressure,fundamentals,stabilize,safety,read,blocked,setControl,settle,roll};
+ return {key,money,terms,restore,pressure,fundamentals,dailyShock,stabilize,observedVolatility,safety,read,blocked,setControl,settle,roll};
 })();
 if(typeof module!=="undefined")module.exports=FMXRules;

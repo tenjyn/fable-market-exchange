@@ -34,3 +34,6 @@ Removed the obsolete Civic Report link and duplicate welcome/feature sections fr
 
 ## Finite supply
 Adds fixed active issuance totaling 23,100 units; all account and NPC orders use derived exchange inventory. Existing saves migrate without confiscation; old over-cap positions cause only a one-time issue increase. Bond redemption restores circulation, existing contracts conserve ownership, and manufacturing remains independent. No changes to composite weighting, asset catalog or canonical map.
+
+## v1.1 volatility calibration
+Normalize symmetric daily shocks to catalog volatility instead of using volatility as the maximum uniform draw. Scarcity changes the mean-reversion anchor (bounded 20% premium) instead of providing repeated positive drift. Keep absolute quote safety and catalog-relative valuation bounds; ordinary log moves bounded at ±22% to avoid suppressing high-volatility listings at hard difficulty. Security charts show daily rise/fall segments and observed volatility. Existing price histories, balances, finite issuance and saved holdings remain intact. The deterministic 1,000-day demonstration is regenerated with the corrected engine.

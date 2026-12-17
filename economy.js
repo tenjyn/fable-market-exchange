@@ -185,11 +185,11 @@ const FMXEconomy = (() => {
     if(rules&&qty&&target.activeListing!==false)rules.pressure(target,qty,action);
     for(const s of securities) {
       if(s.activeListing===false)continue; // preserve legacy liquidation reference; no active market repricing
-      const drift = (rng()*2-1)*s.volatility*cfg.vol;
+      const drift = rules?rules.dailyShock(s.volatility,rng,cfg.vol):(rng()*2-1)*Math.sqrt(3)*s.volatility*cfg.vol;
       const pressure = s === target ? (action === "buy" ? 1 : -1)*qty/4000 : 0;
-      // At most 0.5 percentage points of additional daily pressure, inside mean-reverting valuation safeguards.
-      const scarce=after[s.code],scarcity=scarce?.issued?Math.max(0,1-2*scarce.available/scarce.issued)*.005:0;
-      s.price = rules?rules.stabilize(s,drift+pressure+scarcity+rules.fundamentals(s,rng)):Math.max(1,money(s.price*(1+drift+pressure)));
+      // Scarcity shifts the valuation anchor (maximum 20% premium), not the price upward every close.
+      const scarce=after[s.code],scarcity=scarce?.issued?Math.max(0,1-2*scarce.available/scarce.issued)*.2:0;
+      s.price = rules?rules.stabilize(s,drift+pressure+rules.fundamentals(s,rng),scarcity):Math.max(1,money(s.price*(1+drift+pressure)));
     }
     let dispatch = null;
     if (state.turn % cfg.interval === 0) {
