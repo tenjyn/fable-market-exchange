@@ -53,3 +53,5 @@ Explicit physical cargo and destination consumption, funded shipments with freig
 
 ## Living Economy phase 4
 Funded workshop production, level-based expansion, recorded business performance, controlled closure, merchant shipment competition, public cash transfers and funded legacy loans. All monetary transfers reconcile inside the modeled cash boundary, with bank desk reserve balances included separately. No new capitalization. Existing commercial activity and obligations retained.
+
+Controlled enterprise wind-down preserves wage and loan liabilities; resume or close only after required employment obligations are paid.
