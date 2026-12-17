@@ -151,6 +151,32 @@ const FMXCommerce=(()=>{
  }
  function fundedStaff(c,id,action,a,state){if(action==='hire'&&c.business?.[id]?.windingDown)throw Error('Workshop is winding down.');ledger(state.issuers);const n=staff(c,id,action,a);if(n){inflow(state.issuers,"wages",cent(n));business(c,id).wages+=cent(n);}return n;}
  function fundedPayroll(c,a,turn,state){const n=payroll(c,a,turn,(id,paid)=>{business(c,id).wages+=cent(paid);});if(n)inflow(state.issuers,"wages",cent(n));return n;}
+ // Institutional workshops use existing institution cash, never a newly minted balance.
+ // Each recipe has one potential operator; each receives one staggered opportunity per six closes.
+ const industrialOwners=Object.freeze({mill:"Selden Grain Trust",textile:"Moth Syndicate",metal:"Ironbrace Ventures",artificer:"Glimmer Consortium",construction:"Crestvale Estates",warehouse:"Bushai Maritime Credit"});
+ function validIndustry(industry,turn=Number.MAX_SAFE_INTEGER){
+   return !!industry&&typeof industry==="object"&&!Array.isArray(industry)&&Object.entries(industry).every(([id,x])=>{
+     if(!Object.hasOwn(industrialOwners,id)||!x||!["relaxed","standard","hard"].includes(x.mode)||!Array.isArray(x.firms)||x.firms.length>1||x.firms.some(k=>k!==id)||!Number.isSafeInteger(x.lastProduction)||x.lastProduction< -1||x.lastProduction>turn||!Number.isSafeInteger(x.lastPayroll)||x.lastPayroll<0||x.lastPayroll>turn||!x.workers||!x.business||!validBusiness(x))return false;
+     if(Object.keys(x.business).some(k=>k!==id)||Object.keys(x.workers).length!==x.firms.length)return false;
+     return x.firms.every(k=>{const w=x.workers[k];return !!x.business[k]&&w&&Number.isSafeInteger(w.count)&&w.count>=0&&w.count<=maxStaff&&[w.accrued,w.arrears].every(n=>Number.isFinite(n)&&n>=0&&n<=1e9);});
+   });
+ }
+ function industryReport(state){return Object.entries(state.commerce.industry||{}).map(([id,c])=>({id,owner:industrialOwners[id],active:c.firms.includes(id),...c.business[id],staff:c.workers[id]?.count||0,arrears:c.workers[id]?.arrears||0}));}
+ function industryStep(state,market,controls={}){
+   const industry=state.commerce.industry||(state.commerce.industry={}),turn=state.turn,mode=state.commerce.campaign.mode;
+   if(!validIndustry(industry,turn))throw Error("Invalid institutional workshop ledger.");
+   for(const [id,c] of Object.entries(industry)){const a=state.profiles[industrialOwners[id]];if(!a)continue;c.mode=mode;fundedPayroll(c,a,turn,state);}
+   if(controls.halted||controls.paused)return;
+   const r=recipes[(turn-1)%recipes.length],a=state.profiles[industrialOwners[r.id]],g=state.commerce.goods;
+   if(!a||a.status==="inactive"||a.cash<1000||[r.output,...Object.keys(r.inputs)].some(code=>controls.suspended?.includes(code)||!g[code]||!market.some(s=>s.code===code&&s.activeListing!==false)))return;
+   let c=industry[r.id];if(!c)c={mode,firms:[],workers:{},business:{},lastPayroll:turn,lastProduction:-1};
+   const q=fundedEstimate(c,r.id,market,state);
+   // Only buy into demonstrated shortages, preserve ordinary input stock and reserve capital.
+   if(g[r.output].inventory>90||q.net<2||!q.funded||Object.entries(r.inputs).some(([code,n])=>g[code].inventory<50+n*q.level))return;
+   if(!c.firms.includes(r.id)){if(a.cash<1000+q.setup+q.cost)return;fundedFirm(c,r.id,a,state,"found");industry[r.id]=c;}
+   if(c.business[r.id].windingDown||c.workers[r.id]?.arrears||a.cash<1000+q.cost)return;
+   fundedOperate(c,r.id,a,state,market);
+ }
  function fundedLoan(a,amount,turn,state,action){const issuer=state.issuers;ledger(issuer);if(action==="borrow"){if(!Number.isSafeInteger(amount)||amount<1||a.bank.debt+amount>1000)throw Error("Loan must be whole Marks, within the ₥1,000 credit limit.");if(cent(amount)>Math.max(0,issuer.pool-2500000))throw Error("Commercial lender lacks liquidity.");borrow(a,amount,turn);outflow(issuer,"loans",cent(amount));}else if(action==="repay"){repay(a,amount);inflow(issuer,"repayments",cent(amount));}else throw Error("Invalid bank action.");}
  function merchantQuote(state,market,id){
    const r=physicalRoutes.find(x=>x.id===id),issuer=state.issuers,reg=issuer?.regional,cargo=market.find(s=>s.code===r?.code&&s.activeListing!==false),g=state.commerce.goods[r?.code];if(!r||!cargo||!g)throw Error("Unknown merchant route.");const stock=reg?.routes[id]?.inventory||0;
@@ -174,7 +200,7 @@ const FMXCommerce=(()=>{
  function sharedDesk(c,reserves,id,a,action,amount){if(!desks.some(d=>d.id===id)||!Number.isFinite(reserves[id]))throw Error("Unknown bank desk.");const b=c.accounts[id];b.cash=reserves[id];try{bankDesk(c,id,a,action,amount);reserves[id]=b.cash;}finally{b.cash=0;}}
  function readClaims(storage){try{return netClaims(localCampaign(JSON.parse(storage.getItem("fmxEconomyV2")||"null")?.commerce?.campaign));}catch{return 0;}}
  function netClaims(c){return money(Object.values(c.accounts).reduce((n,b)=>n+b.deposit-b.debt,0)-Object.values(c.workers||{}).reduce((n,w)=>n+w.arrears+(w.accrued||0),0));}
- function restore(m,raw){const goods={};for(const s of m.filter(x=>["Grain","Mining","Commerce","Magical","Infrastructure"].includes(x.sector))){const v=raw?.goods?.[s.code];goods[s.code]={inventory:Number.isFinite(v?.inventory)?Math.max(0,Math.min(10000,v.inventory)):100,production:baseline(s.code).production,consumption:baseline(s.code).consumption};}return {goods,treasury:fiscal(raw?.treasury),campaign:localCampaign(raw?.campaign),shipments:Array.isArray(raw?.shipments)?raw.shipments.slice(-30):[],routeState:Object.fromEntries(routes.map(r=>[r.id,raw?.routeState?.[r.id]===false?false:true]))};}
+ function restore(m,raw){const goods={};for(const s of m.filter(x=>["Grain","Mining","Commerce","Magical","Infrastructure"].includes(x.sector))){const v=raw?.goods?.[s.code];goods[s.code]={inventory:Number.isFinite(v?.inventory)?Math.max(0,Math.min(10000,v.inventory)):100,production:baseline(s.code).production,consumption:baseline(s.code).consumption};}if(raw?.industry!==undefined&&!validIndustry(raw.industry))throw Error('Invalid institutional workshop ledger.');return {goods,industry:structuredClone(raw?.industry||{}),treasury:fiscal(raw?.treasury),campaign:localCampaign(raw?.campaign),shipments:Array.isArray(raw?.shipments)?raw.shipments.slice(-30):[],routeState:Object.fromEntries(routes.map(r=>[r.id,raw?.routeState?.[r.id]===false?false:true]))};}
  function step(state,m,rng=Math.random,legacyShip=true){
   const activeCodes=new Set(m.filter(s=>s.activeListing!==false).map(s=>s.code));for(const [code,g] of Object.entries(state.goods)){if(!activeCodes.has(code))continue;const adjust=Math.max(-4,Math.min(4,(100-g.inventory)/20));const production=g.production?Math.max(0,g.production+adjust):0;const consumption=Math.max(0,g.consumption-(g.production?0:adjust));g.inventory=Math.min(10000,Math.max(0,g.inventory+Math.round(production*(.9+.2*rng()))-Math.round(consumption*(.9+.2*rng()))));}
   state.manufacturing=manufacturing(Object.fromEntries(Object.entries(state.goods).filter(([code])=>activeCodes.has(code))));
@@ -198,5 +224,5 @@ const FMXCommerce=(()=>{
   b.cash=money(b.cash+a.cash);for(const [code,qty] of Object.entries(a.holdings))b.holdings[code]=(b.holdings[code]||0)+qty;
   a.cash=0;a.holdings={};a.status="inactive";a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
  }
- return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,physicalBaseCents,spotCents,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
+ return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,physicalBaseCents,spotCents,validIndustry,industryStep,industryReport,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
