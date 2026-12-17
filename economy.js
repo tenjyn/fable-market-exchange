@@ -71,6 +71,7 @@ const FMXEconomy = (() => {
     if(raw?.dailyClock)state.dailyClock=raw.dailyClock;
     if(raw?.issueCaps)state.issueCaps={...raw.issueCaps};
     if(raw?.clearing)state.clearing={...raw.clearing};
+    if(raw?.issuers!==undefined)state.issuers=structuredClone(raw.issuers);
     state.turn = Number.isSafeInteger(raw?.turn) && raw.turn >= 0 && raw.turn < Number.MAX_SAFE_INTEGER - 1 ? raw.turn : 0;
     for (const name of names) {
       const old = raw?.profiles?.[name];
@@ -96,6 +97,7 @@ const FMXEconomy = (() => {
     let prior;try{prior=JSON.parse(storage.getItem("fmxEconomyV2"));}catch{}
     if(prior?.issueCaps)state.issueCaps={...(state.issueCaps||{}),...prior.issueCaps};
     if(prior?.clearing&&!state.clearing)state.clearing={...prior.clearing};
+    if(prior?.issuers&&!state.issuers)state.issuers=structuredClone(prior.issuers);
     storage.setItem("fmxEconomyV2",JSON.stringify(state));
   }
   function equity(profile,securities) {
@@ -148,7 +150,7 @@ const FMXEconomy = (() => {
   const OPENING_CLEARING_CENTS=50000000, NPC_OPPORTUNITIES=4;
   const clearingFields=["openingCents","reserveCents","buyCents","sellCents","dividendCents","couponCents","redemptionCents","issuedCents","tradeCount","units","npcOpportunities","npcTrades","day","dayTrades","dayUnits","dayTurnoverCents"];
   function validClearing(l){
-    return !!l&&typeof l==="object"&&!Array.isArray(l)&&l.version===1&&clearingFields.every(k=>Number.isSafeInteger(l[k])&&l[k]>=0)&&l.openingCents===OPENING_CLEARING_CENTS&&l.reserveCents===l.openingCents+l.buyCents+l.issuedCents-l.sellCents-l.dividendCents-l.couponCents-l.redemptionCents&&l.npcTrades<=l.npcOpportunities&&l.npcTrades<=l.tradeCount;
+    return !!l&&typeof l==="object"&&!Array.isArray(l)&&l.version===1&&clearingFields.every(k=>Number.isSafeInteger(l[k])&&l[k]>=0)&&l.openingCents===OPENING_CLEARING_CENTS&&['principalInCents','principalOutCents'].every(k=>Number.isSafeInteger(l[k]??0)&&(l[k]??0)>=0)&&l.reserveCents===l.openingCents+l.buyCents+l.issuedCents-l.sellCents-l.dividendCents-l.couponCents-l.redemptionCents-(l.principalInCents??0)+(l.principalOutCents??0)&&l.npcTrades<=l.npcOpportunities&&l.npcTrades<=l.tradeCount;
   }
   function ensureClearing(state){
     if(state.clearing===undefined){state.clearing={version:1,...Object.fromEntries(clearingFields.map(k=>[k,0])),openingCents:OPENING_CLEARING_CENTS,reserveCents:OPENING_CLEARING_CENTS,day:state.turn};return true;}
@@ -158,26 +160,93 @@ const FMXEconomy = (() => {
   function clearing(state){ensureClearing(state);return state.clearing;}
   function cents(n){const c=Math.round(n*100);if(!Number.isSafeInteger(c)||c<0)throw Error("Cash transfer exceeds safe range.");return c;}
   function resetDay(l,day){if(l.day!==day){l.day=day;l.dayTrades=0;l.dayUnits=0;l.dayTurnoverCents=0;}}
+  // Phase 2: segregated issuer operating cash and fully funded bond obligations.
+  // Every transfer is denominated in integer cents. No recurring monetary issuance.
+  const COMMERCIAL_OPENING=50000000;
+  const issuerFields=["faceCents","couponPerUnitCents","openingCash","openingPrincipal","openingCoupon","cash","principal","coupon","revenue","expense","dividends","coupons","redemptions","principalIn","principalOut","couponIn","couponOut"];
+  const periodsLeft=day=>10-Math.floor((day%120)/12);
+  function allBooks(state,external=[]){return [...Object.values(state.profiles||{}).map(p=>p.holdings),...external];}
+  function outstanding(state,code,external=[]){return allBooks(state,external).reduce((n,b)=>n+ownedUnits(b,code),0);}
+  function validIssuers(v){
+    if(!v||v.version!==1||!Number.isSafeInteger(v.settledThrough)||v.settledThrough<0||v.openingPool!==COMMERCIAL_OPENING||!Number.isSafeInteger(v.pool)||v.pool<0||!v.rows||typeof v.rows!=="object"||Array.isArray(v.rows))return false;
+    let revenue=0,expense=0;
+    for(const [code,x] of Object.entries(v.rows)){
+      if(!/^[A-Z0-9]{2,5}$/.test(code)||!x||!["bond","share"].includes(x.kind)||!issuerFields.every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)||x.faceCents<1||x.couponPerUnitCents<1)return false;
+      if(x.cash!==x.openingCash+x.revenue-x.expense-x.dividends-x.couponIn+x.couponOut||x.principal!==x.openingPrincipal+x.principalIn-x.principalOut-x.redemptions||x.coupon!==x.openingCoupon+x.couponIn-x.couponOut-x.coupons)return false;
+      if(x.kind==="share"&&[x.principal,x.coupon,x.openingPrincipal,x.openingCoupon,x.principalIn,x.principalOut,x.couponIn,x.couponOut,x.redemptions,x.coupons].some(Boolean))return false;
+      if(x.kind==="bond"&&x.dividends)return false;
+      if(x.dividends>Math.max(0,x.revenue-x.expense))return false;
+      revenue+=x.revenue;expense+=x.expense;
+    }
+    return Number.isSafeInteger(revenue)&&Number.isSafeInteger(expense)&&v.pool===v.openingPool-revenue+expense;
+  }
+  function ensureIssuers(state,market,external=[]){
+    if(state.issuers!==undefined){if(!validIssuers(state.issuers))throw Error("Invalid issuer ledger. Preserve your save and inspect accounting.");return false;}
+    const rows={};
+    for(const s of market){const t=rules.terms(s);if(!t.rate)continue;const held=outstanding(state,s.code,external),face=cents(s.basePrice||s.price),coupon=cents(rules.money((s.basePrice||s.price)*t.rate)),active=s.activeListing!==false;
+      const openingCash=active||held?Math.max(500000,Math.round(face*(s.issuedUnits||held||1000)*.08)):0,openingPrincipal=t.term?held*face:0,openingCoupon=t.term?held*coupon*periodsLeft(state.turn):0;
+      rows[s.code]={kind:t.kind,...Object.fromEntries(issuerFields.map(k=>[k,0])),faceCents:face,couponPerUnitCents:coupon,openingCash,openingPrincipal,openingCoupon,cash:openingCash,principal:openingPrincipal,coupon:openingCoupon};
+    }
+    state.issuers={version:1,settledThrough:state.turn,openingPool:COMMERCIAL_OPENING,pool:COMMERCIAL_OPENING,rows};
+    if(!validIssuers(state.issuers))throw Error("Issuer capitalization exceeds safe range.");return true;
+  }
+  function checkIssuers(state,market,external=[]){
+    const v=state.issuers;if(!validIssuers(v)||v.settledThrough>state.turn)return false;
+    for(const s of market){const t=rules.terms(s),x=v.rows[s.code];if(!t.rate){if(x)return false;continue;}if(!x||x.kind!==t.kind||s.basePrice&&x.faceCents!==cents(s.basePrice))return false;
+      if(t.term){const held=outstanding(state,s.code,external);if(x.principal!==held*x.faceCents||x.coupon!==held*x.couponPerUnitCents*periodsLeft(v.settledThrough))return false;}
+    }
+    return Object.keys(v.rows).every(code=>market.some(s=>s.code===code&&rules.terms(s).rate));
+  }
+  function issuerTotals(state){const v=state.issuers;if(!v)return null;const rows=Object.values(v.rows),sum=k=>rows.reduce((n,x)=>n+x[k],0);return {opening:v.openingPool+sum("openingCash")+sum("openingPrincipal")+sum("openingCoupon"),pool:v.pool,operating:sum("cash"),principal:sum("principal"),couponReserve:sum("coupon"),dividends:sum("dividends"),coupons:sum("coupons"),redemptions:sum("redemptions"),cash:v.pool+sum("cash")+sum("principal")+sum("coupon")};}
+  function tradeCapacity(state,s,action){
+    const l=clearing(state),x=state.issuers?.rows[s.code],price=cents(s.price);
+    if(rules.terms(s).term&&!x)throw Error("Bond issuer reserves have not been initialized.");
+    if(x?.kind==="bond"){const face=x.faceCents,coupon=x.couponPerUnitCents*periodsLeft(state.issuers.settledThrough),gap=action==="buy"?face-price:price-face,liquidity=gap>0?Math.floor(l.reserveCents/gap):Infinity;
+      return action==="buy"?Math.min(liquidity,Math.floor(x.cash/coupon)):Math.min(liquidity,Math.floor(x.principal/face),Math.floor(x.coupon/coupon));}
+    return action==="sell"?Math.floor(l.reserveCents/Math.max(1,price)):Infinity;
+  }
   function recordTrade(state,security,action,qty,npc=false){
-    if(!Number.isSafeInteger(qty)||qty<1||!["buy","sell"].includes(action))throw Error("Invalid clearing trade.");
-    const l=clearing(state),n=cents(security.price*qty);resetDay(l,state.turn);
-    if(action==="sell"&&n>l.reserveCents)throw Error("Exchange cash reserve cannot fund this sale.");
+    if(!Number.isSafeInteger(qty)||qty<1||!["buy","sell"].includes(action)||qty>tradeCapacity(state,security,action))throw Error("Exchange or issuer reserves cannot fund this order.");
+    const l=clearing(state),n=cents(security.price*qty),x=state.issuers?.rows[security.code];resetDay(l,state.turn);
     if(action==="buy"){l.buyCents+=n;l.reserveCents+=n;}else{l.sellCents+=n;l.reserveCents-=n;}
+    if(x?.kind==="bond"){
+      const principal=x.faceCents*qty,coupon=x.couponPerUnitCents*periodsLeft(state.issuers.settledThrough)*qty;
+      if(action==="buy"){l.reserveCents-=principal;l.principalInCents=(l.principalInCents||0)+principal;x.principalIn+=principal;x.principal+=principal;x.couponIn+=coupon;x.cash-=coupon;x.coupon+=coupon;}
+      else{l.reserveCents+=principal;l.principalOutCents=(l.principalOutCents||0)+principal;x.principalOut+=principal;x.principal-=principal;x.couponOut+=coupon;x.cash+=coupon;x.coupon-=coupon;}
+    }
     l.tradeCount++;l.units+=qty;l.dayTrades++;l.dayUnits+=qty;l.dayTurnoverCents+=n;if(npc)l.npcTrades++;
-    if(!validClearing(l))throw Error("Exchange clearing invariant failed.");
+    if(!validClearing(l)||state.issuers&&!validIssuers(state.issuers))throw Error("Exchange or issuer clearing invariant failed.");
   }
   function exchangeTrade(state,profile,security,action,requested,available=Infinity,npc=false){
-    const l=clearing(state),limit=action==="sell"?Math.floor(l.reserveCents/Math.max(1,cents(security.price))):available;
-    const qty=trade(profile,security,action,Math.min(requested,limit),available);
+    const limit=tradeCapacity(state,security,action),qty=trade(profile,security,action,Math.min(requested,limit),available);
     if(qty)recordTrade(state,security,action,qty,npc);return qty;
   }
-  function settleIncome(state,account,market,turn){
-    const l=clearing(state),rows=rules.settle(account,market,turn);
-    for(const row of rows){const n=cents(row.amount),key=row.type+"Cents";if(!["dividendCents","couponCents","redemptionCents"].includes(key))throw Error("Unknown security payment.");
-      // Explicit transitional clearing issuance protects existing obligations. No silent cash creation.
-      const shortfall=Math.max(0,n-l.reserveCents);l.issuedCents+=shortfall;l.reserveCents+=shortfall;l[key]+=n;l.reserveCents-=n;
+  function operateIssuers(state,market){
+    const v=state.issuers;
+    // A finite commercial counterparty buys modeled issuer services; operating costs
+    // return cash to it. Demand and supply influence margin. This is not yet a goods-sale ledger.
+    const eligible=market.filter(s=>s.activeListing!==false&&v.rows[s.code]),budget=Math.floor(v.pool/Math.max(1,eligible.length));
+    for(const s of eligible){const x=v.rows[s.code],d=Math.max(.65,Math.min(1.35,(s.demand||100)/100)),marginCost=Math.max(.65,Math.min(1.15,.90+((s.supply||100)-(s.demand||100))/250)),revenue=Math.min(budget,Math.round(x.faceCents*(s.issuedUnits||1000)*.001*d)),cost=Math.min(x.cash+revenue,Math.round(revenue*marginCost));v.pool-=revenue;v.pool+=cost;x.cash+=revenue-cost;x.revenue+=revenue;x.expense+=cost;}
+  }
+  function settleAll(state,market,externalAccounts=[],turn=state.turn){
+    const external=externalAccounts.map(x=>x.account.holdings),accounts=[...Object.entries(state.profiles).map(([name,account])=>({id:"npc:"+name,account})),...externalAccounts];
+    if(new Set(accounts.map(x=>x.id)).size!==accounts.length)throw Error("Duplicate settlement account.");
+    ensureIssuers(state,market,external);const v=state.issuers,records=Object.fromEntries(accounts.map(x=>[x.id,[]]));
+    if(turn===v.settledThrough)return records;
+    if(turn!==v.settledThrough+1||turn!==state.turn||!checkIssuers(state,market,external))throw Error("Issuer settlement requires exactly one reconciled daily close.");
+    operateIssuers(state,market);
+    for(const s of market){const x=v.rows[s.code],t=rules.terms(s);if(!x||turn%t.interval!==0)continue;const held=outstanding(state,s.code,external);if(!held)continue;
+      const pay=(entry,type,n)=>{if(!n)return;entry.account.cash=money(entry.account.cash+n/100);records[entry.id].push({code:s.code,type,amount:n/100});};
+      if(x.kind==="share"){
+        const profit=Math.max(0,x.revenue-x.expense-x.dividends),perUnit=Math.min(x.couponPerUnitCents,Math.floor(Math.min(x.cash,Math.floor(profit/2))/held));
+        for(const entry of accounts){const n=ownedUnits(entry.account.holdings,s.code)*perUnit;x.cash-=n;x.dividends+=n;pay(entry,"dividend",n);}
+      }else{
+        for(const entry of accounts){const units=ownedUnits(entry.account.holdings,s.code);if(!units)continue;const n=units*x.couponPerUnitCents;x.coupon-=n;x.coupons+=n;pay(entry,"coupon",n);
+          if(turn%t.term===0){const principal=units*x.faceCents;x.principal-=principal;x.redemptions+=principal;pay(entry,"redemption",principal);delete entry.account.holdings[s.code];}}
+      }
     }
-    if(!validClearing(l))throw Error("Income clearing invariant failed.");return rows;
+    for(const {account} of accounts)account.lastIncomeTurn=turn;v.settledThrough=turn;
+    if(!checkIssuers(state,market,external))throw Error("Issuer settlement invariant failed.");return records;
   }
   function applyDispatch(securities,event) {
     const affected = securities.filter(s => s.activeListing!==false && (event.codes ? event.codes.includes(s.code) : event.region ? s.region === event.region : s.sector === event.sector));
@@ -209,7 +278,7 @@ const FMXEconomy = (() => {
     return {target,action:sell?"sell":"buy",qty};
   }
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]},external=[]){
-    supply(state,securities,external);const ledger=clearing(state);state.turn++;resetDay(ledger,state.turn);
+    supply(state,securities,external);const ledger=clearing(state);ensureIssuers(state,securities,external);if(state.issuers.settledThrough!==state.turn||!checkIssuers(state,securities,external))throw Error('Previous issuer close not settled.');state.turn++;resetDay(ledger,state.turn);
     if(commerce&&state.commerce)commerce.step(state.commerce,securities,rng);
     const cfg=commerce?commerce.setting(state.commerce?.campaign?.mode):{vol:1,interval:6};
     const active=names.filter(n=>state.profiles[n].status!=='inactive');
@@ -217,7 +286,7 @@ const FMXEconomy = (() => {
     const tradable=securities.filter(s=>active.length&&!controls.halted&&!controls.suspended.includes(s.code));
     for(let i=0;i<NPC_OPPORTUNITIES&&candidates.length&&tradable.length;i++){
       const name=candidates.splice(Math.min(candidates.length-1,Math.floor(rng()*candidates.length)),1)[0],p=state.profiles[name];
-      const book=supply(state,securities,external),{target,action,qty:requested}=chooseOrder(name,p,tradable,rng,book);
+      const book=supply(state,securities,external),eligible=tradable.filter(s=>tradeCapacity(state,s,'buy')>0||(p.holdings[s.code]||0)>0);if(!eligible.length){ledger.npcOpportunities++;continue;}const {target,action,qty:requested}=chooseOrder(name,p,eligible,rng,book);
       ledger.npcOpportunities++;const price=target.price,qty=exchangeTrade(state,p,target,action,requested,npcCapacity(p,target,book[target.code]),true);
       if(!qty)continue;
       trades.push({name,target:target.code,action,qty,price});net[target.code]=(net[target.code]||0)+(action==="buy"?qty:-qty);
@@ -244,6 +313,6 @@ const FMXEconomy = (() => {
     }
     return {...(trades[0]||{name:null,target:null,action:null,qty:0,price:null}),trades,dispatch};
   }
-  return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits,clearing,ensureClearing,validClearing,recordTrade,exchangeTrade,settleIncome,NPC_OPPORTUNITIES};
+  return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits,clearing,ensureClearing,validClearing,recordTrade,exchangeTrade,ensureIssuers,checkIssuers,validIssuers,issuerTotals,tradeCapacity,settleAll,NPC_OPPORTUNITIES};
 })();
 if (typeof module !== "undefined") module.exports = FMXEconomy;

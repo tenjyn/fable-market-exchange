@@ -195,7 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if(FMXRules.blocked(control(),selected.code)){status.textContent='Trading suspended.';return;}
       const total = Math.round(qty * selected.price * 100) / 100;
       if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
-      if(type==='sell'&&Math.round(total*100)>FMXEconomy.clearing(currentEconomy).reserveCents){status.textContent='Exchange cash reserve cannot fund this sale.';return;}
+      FMXEconomy.ensureIssuers(currentEconomy,securities,[portfolio]);if(qty>FMXEconomy.tradeCapacity(currentEconomy,selected,type)){status.textContent='Exchange or issuer reserves cannot fund this order.';return;}
       const key = selected.code;
       const time = new Date().toLocaleTimeString();
       if (type === "buy" && marks >= total) {
@@ -331,7 +331,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const supply=stock()[selected.code];document.getElementById("securityStock").textContent=supply?supply.available.toLocaleString()+" of "+supply.issued.toLocaleString()+" issued units available"+(supply.available===0?" — sold out":""):"Legacy position — sell only";
       cost.textContent = valid ? "Order value: "+formatMarks(total)+" · Owned: "+owned+(supply&&qty>supply.available?" · Buy quantity exceeds available stock":"") : "Enter a positive whole quantity.";
       document.getElementById("buyButton").disabled = !isActiveListing(selected.code) || FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks || qty>(supply?.available??0);
-      const clearing=FMXEconomy.clearing(FMXEconomy.read(FMXSaveTxn.storage,securities));document.getElementById("sellButton").disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned || Math.round(total*100)>clearing.reserveCents;
+      const state=FMXEconomy.read(FMXSaveTxn.storage,securities);FMXEconomy.ensureIssuers(state,securities,[portfolio]);document.getElementById('buyButton').disabled ||= qty>FMXEconomy.tradeCapacity(state,selected,'buy');document.getElementById('sellButton').disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned || qty>FMXEconomy.tradeCapacity(state,selected,'sell');if(valid&&qty>FMXEconomy.tradeCapacity(state,selected,'buy')&&supply)cost.textContent+=' · Issuer/exchange funding limit';
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
       document.getElementById("emergencyStatus").textContent=control().paused?"Market clock paused":FMXRules.blocked(control(),selected.code)?"Trading suspended":"Trading open";
     }

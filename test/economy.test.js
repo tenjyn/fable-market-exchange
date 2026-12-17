@@ -31,7 +31,7 @@ test("sixth turn produces dispatch and price history equals quote",()=>{
 test("long simulation keeps nonnegative ledgers and bounded price history",()=>{
   const m=market(),s=economy.restore(null,m);
   let seed=42;const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for(let i=0;i<1500;i++)economy.turn(s,m,rng);
+  for(let i=0;i<1500;i++){economy.turn(s,m,rng);economy.settleAll(s,m);}
   for(const p of Object.values(s.profiles)){assert.ok(p.cash>=0);for(const units of Object.values(p.holdings))assert.ok(units>0&&Number.isInteger(units));}
   for(const security of m){assert.ok(security.price>=1&&Number.isFinite(security.price));assert.equal(security.history.length,1441);}
 });
