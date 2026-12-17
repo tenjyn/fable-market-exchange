@@ -195,6 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if(FMXRules.blocked(control(),selected.code)){status.textContent='Trading suspended.';return;}
       const total = Math.round(qty * selected.price * 100) / 100;
       if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
+      if(type==='sell'&&Math.round(total*100)>FMXEconomy.clearing(currentEconomy).reserveCents){status.textContent='Exchange cash reserve cannot fund this sale.';return;}
       const key = selected.code;
       const time = new Date().toLocaleTimeString();
       if (type === "buy" && marks >= total) {
@@ -216,7 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } else {
       status.textContent = type === "buy" ? "Insufficient marks." : "Insufficient units."; return;
     }
-    if(isActiveListing(selected.code))FMXRules.pressure(selected,qty,type);storeSecurities();if(migrated)FMXEconomy.write(FMXSaveTxn.storage,currentEconomy);
+    FMXEconomy.recordTrade(currentEconomy,selected,type,qty);if(isActiveListing(selected.code))FMXRules.pressure(selected,qty,type);storeSecurities();FMXEconomy.write(FMXSaveTxn.storage,currentEconomy);
     status.textContent = `${type === "buy" ? "Bought" : "Sold"} ${qty} ${key} for ${formatMarks(total)}.`;
     updatePortfolio();
     renderRecentTrades();
@@ -330,7 +331,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const supply=stock()[selected.code];document.getElementById("securityStock").textContent=supply?supply.available.toLocaleString()+" of "+supply.issued.toLocaleString()+" issued units available"+(supply.available===0?" — sold out":""):"Legacy position — sell only";
       cost.textContent = valid ? "Order value: "+formatMarks(total)+" · Owned: "+owned+(supply&&qty>supply.available?" · Buy quantity exceeds available stock":"") : "Enter a positive whole quantity.";
       document.getElementById("buyButton").disabled = !isActiveListing(selected.code) || FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks || qty>(supply?.available??0);
-      document.getElementById("sellButton").disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned;
+      const clearing=FMXEconomy.clearing(FMXEconomy.read(FMXSaveTxn.storage,securities));document.getElementById("sellButton").disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned || Math.round(total*100)>clearing.reserveCents;
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
       document.getElementById("emergencyStatus").textContent=control().paused?"Market clock paused":FMXRules.blocked(control(),selected.code)?"Trading suspended":"Trading open";
     }
