@@ -43,3 +43,5 @@ Four distinct institutional trading opportunities per day, improved exposure-sen
 
 ## Living economy phase 2
 Segregated operating cash and principal/coupon escrow. Fully provisioned bond obligations, earnings-limited dividends, and a finite commercial settlement counterparty. No automatic recapitalization after migration. Existing bond holders keep contractual principal/coupon amounts and saved positions. Share payouts become variable. Commercial service revenue is an explicit modeled proxy, not actual shipment revenue. Existing clearing history is retained. New tests reconcile every cash movement and long-run stock conservation.
+
+Phase 2 circulation safeguard: bounded exchange surplus recycling and previously proposed modest NPC operating expenditures fund the commercial counterparty without currency creation. Extended tests require a minimum 10,000-Mark commercial balance and continued bond purchases in the final 1,000 days.

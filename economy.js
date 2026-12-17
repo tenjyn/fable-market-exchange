@@ -150,7 +150,7 @@ const FMXEconomy = (() => {
   const OPENING_CLEARING_CENTS=50000000, NPC_OPPORTUNITIES=4;
   const clearingFields=["openingCents","reserveCents","buyCents","sellCents","dividendCents","couponCents","redemptionCents","issuedCents","tradeCount","units","npcOpportunities","npcTrades","day","dayTrades","dayUnits","dayTurnoverCents"];
   function validClearing(l){
-    return !!l&&typeof l==="object"&&!Array.isArray(l)&&l.version===1&&clearingFields.every(k=>Number.isSafeInteger(l[k])&&l[k]>=0)&&l.openingCents===OPENING_CLEARING_CENTS&&['principalInCents','principalOutCents'].every(k=>Number.isSafeInteger(l[k]??0)&&(l[k]??0)>=0)&&l.reserveCents===l.openingCents+l.buyCents+l.issuedCents-l.sellCents-l.dividendCents-l.couponCents-l.redemptionCents-(l.principalInCents??0)+(l.principalOutCents??0)&&l.npcTrades<=l.npcOpportunities&&l.npcTrades<=l.tradeCount;
+    return !!l&&typeof l==="object"&&!Array.isArray(l)&&l.version===1&&clearingFields.every(k=>Number.isSafeInteger(l[k])&&l[k]>=0)&&l.openingCents===OPENING_CLEARING_CENTS&&['principalInCents','principalOutCents','commercialTransferCents'].every(k=>Number.isSafeInteger(l[k]??0)&&(l[k]??0)>=0)&&l.reserveCents===l.openingCents+l.buyCents+l.issuedCents-l.sellCents-l.dividendCents-l.couponCents-l.redemptionCents-(l.principalInCents??0)+(l.principalOutCents??0)-(l.commercialTransferCents??0)&&l.npcTrades<=l.npcOpportunities&&l.npcTrades<=l.tradeCount;
   }
   function ensureClearing(state){
     if(state.clearing===undefined){state.clearing={version:1,...Object.fromEntries(clearingFields.map(k=>[k,0])),openingCents:OPENING_CLEARING_CENTS,reserveCents:OPENING_CLEARING_CENTS,day:state.turn};return true;}
@@ -168,7 +168,7 @@ const FMXEconomy = (() => {
   function allBooks(state,external=[]){return [...Object.values(state.profiles||{}).map(p=>p.holdings),...external];}
   function outstanding(state,code,external=[]){return allBooks(state,external).reduce((n,b)=>n+ownedUnits(b,code),0);}
   function validIssuers(v){
-    if(!v||v.version!==1||!Number.isSafeInteger(v.settledThrough)||v.settledThrough<0||v.openingPool!==COMMERCIAL_OPENING||!Number.isSafeInteger(v.pool)||v.pool<0||!v.rows||typeof v.rows!=="object"||Array.isArray(v.rows))return false;
+    if(!v||v.version!==1||!Number.isSafeInteger(v.settledThrough)||v.settledThrough<0||v.openingPool!==COMMERCIAL_OPENING||!['exchangeReceipts','npcExpenses'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)||!Number.isSafeInteger(v.pool)||v.pool<0||!v.rows||typeof v.rows!=="object"||Array.isArray(v.rows))return false;
     let revenue=0,expense=0;
     for(const [code,x] of Object.entries(v.rows)){
       if(!/^[A-Z0-9]{2,5}$/.test(code)||!x||!["bond","share"].includes(x.kind)||!issuerFields.every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)||x.faceCents<1||x.couponPerUnitCents<1)return false;
@@ -177,7 +177,7 @@ const FMXEconomy = (() => {
       if(x.kind==="bond"&&x.dividends)return false;
       revenue+=x.revenue;expense+=x.expense;
     }
-    return Number.isSafeInteger(revenue)&&Number.isSafeInteger(expense)&&v.pool===v.openingPool-revenue+expense;
+    return Number.isSafeInteger(revenue)&&Number.isSafeInteger(expense)&&v.pool===v.openingPool+v.exchangeReceipts+v.npcExpenses-revenue+expense;
   }
   function ensureIssuers(state,market,external=[]){
     if(state.issuers!==undefined){if(!validIssuers(state.issuers))throw Error("Invalid issuer ledger. Preserve your save and inspect accounting.");return false;}
@@ -186,17 +186,17 @@ const FMXEconomy = (() => {
       const openingCash=active||held?Math.max(500000,Math.round(face*(s.issuedUnits||held||1000)*.08)):0,openingPrincipal=t.term?held*face:0,openingCoupon=t.term?held*coupon*periodsLeft(state.turn):0;
       rows[s.code]={kind:t.kind,...Object.fromEntries(issuerFields.map(k=>[k,0])),faceCents:face,couponPerUnitCents:coupon,openingCash,openingPrincipal,openingCoupon,cash:openingCash,principal:openingPrincipal,coupon:openingCoupon};
     }
-    state.issuers={version:1,settledThrough:state.turn,openingPool:COMMERCIAL_OPENING,pool:COMMERCIAL_OPENING,rows};
+    state.issuers={version:1,settledThrough:state.turn,openingPool:COMMERCIAL_OPENING,pool:COMMERCIAL_OPENING,exchangeReceipts:0,npcExpenses:0,rows};
     if(!validIssuers(state.issuers))throw Error("Issuer capitalization exceeds safe range.");return true;
   }
   function checkIssuers(state,market,external=[]){
-    const v=state.issuers;if(!validIssuers(v)||v.settledThrough>state.turn)return false;
+    const v=state.issuers;if(!validIssuers(v)||v.settledThrough>state.turn||v.exchangeReceipts!==(state.clearing?.commercialTransferCents??0))return false;
     for(const s of market){const t=rules.terms(s),x=v.rows[s.code];if(!t.rate){if(x)return false;continue;}if(!x||x.kind!==t.kind||s.basePrice&&x.faceCents!==cents(s.basePrice))return false;
       if(t.term){const held=outstanding(state,s.code,external);if(x.principal!==held*x.faceCents||x.coupon!==held*x.couponPerUnitCents*periodsLeft(v.settledThrough))return false;}
     }
     return Object.keys(v.rows).every(code=>market.some(s=>s.code===code&&rules.terms(s).rate));
   }
-  function issuerTotals(state){const v=state.issuers;if(!v)return null;const rows=Object.values(v.rows),sum=k=>rows.reduce((n,x)=>n+x[k],0);return {opening:v.openingPool+sum("openingCash")+sum("openingPrincipal")+sum("openingCoupon"),pool:v.pool,operating:sum("cash"),principal:sum("principal"),couponReserve:sum("coupon"),dividends:sum("dividends"),coupons:sum("coupons"),redemptions:sum("redemptions"),cash:v.pool+sum("cash")+sum("principal")+sum("coupon")};}
+  function issuerTotals(state){const v=state.issuers;if(!v)return null;const rows=Object.values(v.rows),sum=k=>rows.reduce((n,x)=>n+x[k],0);return {opening:v.openingPool+sum("openingCash")+sum("openingPrincipal")+sum("openingCoupon"),pool:v.pool,exchangeReceipts:v.exchangeReceipts,npcExpenses:v.npcExpenses,operating:sum("cash"),principal:sum("principal"),couponReserve:sum("coupon"),dividends:sum("dividends"),coupons:sum("coupons"),redemptions:sum("redemptions"),cash:v.pool+sum("cash")+sum("principal")+sum("coupon")};}
   function tradeCapacity(state,s,action){
     const l=clearing(state),x=state.issuers?.rows[s.code],price=cents(s.price);
     if(rules.terms(s).term&&!x)throw Error("Bond issuer reserves have not been initialized.");
@@ -220,6 +220,15 @@ const FMXEconomy = (() => {
     const limit=tradeCapacity(state,security,action),qty=trade(profile,security,action,Math.min(requested,limit),available);
     if(qty)recordTrade(state,security,action,qty,npc);return qty;
   }
+  function circulate(state,turn){
+    // Surplus redistribution is an explicit exchange expense/transfer, not a new mint.
+    // Preserve half the opening reserve as a redistribution floor; ordinary orders may still draw below it.
+    const l=clearing(state),v=state.issuers,excess=Math.max(0,l.reserveCents-25000000),need=Math.max(0,Math.floor(COMMERCIAL_OPENING*.25)-v.pool),transfer=Math.min(need,25000,Math.floor(excess*.01));
+    l.reserveCents-=transfer;l.commercialTransferCents=(l.commercialTransferCents||0)+transfer;v.exchangeReceipts+=transfer;v.pool+=transfer;
+    // Previously proposed institutional operating costs: 5–15 Marks every 12 days.
+    if(turn%12===0)for(const [name,p] of Object.entries(state.profiles)){if(p.status==='inactive')continue;const due=(5+Math.round((strategies[name].maxOrder-5)*10/13))*100,n=Math.min(cents(p.cash),due);p.cash=money(p.cash-n/100);v.npcExpenses+=n;v.pool+=n;}
+    if(!validClearing(l)||!validIssuers(v))throw Error('Commercial circulation invariant failed.');
+  }
   function operateIssuers(state,market){
     const v=state.issuers;
     // A finite commercial counterparty buys modeled issuer services; operating costs
@@ -233,7 +242,7 @@ const FMXEconomy = (() => {
     ensureIssuers(state,market,external);const v=state.issuers,records=Object.fromEntries(accounts.map(x=>[x.id,[]]));
     if(turn===v.settledThrough)return records;
     if(turn!==v.settledThrough+1||turn!==state.turn||!checkIssuers(state,market,external))throw Error("Issuer settlement requires exactly one reconciled daily close.");
-    operateIssuers(state,market);
+    circulate(state,turn);operateIssuers(state,market);
     for(const s of market){const x=v.rows[s.code],t=rules.terms(s);if(!x||turn%t.interval!==0)continue;const held=outstanding(state,s.code,external);if(!held)continue;
       const pay=(entry,type,n)=>{if(!n)return;entry.account.cash=money(entry.account.cash+n/100);records[entry.id].push({code:s.code,type,amount:n/100});};
       if(x.kind==="share"){
