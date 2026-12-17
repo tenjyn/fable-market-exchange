@@ -40,3 +40,10 @@ Normalize symmetric daily shocks to catalog volatility instead of using volatili
 
 ## Living economy phase 1
 Four distinct institutional trading opportunities per day, improved exposure-sensitive rebalancing, bounded aggregate trade pressure, finite exchange clearing reserves and explicit income-payment issuance accounting. Player and NPC transactions use the same reserve accounting and reject unfunded sales. Legacy saves are migrated without altering existing cash or positions. Issuer-specific earnings/default, banking and commercial-fiscal integration remain separate later phases.
+
+## Living economy phase 2
+Segregated operating cash and principal/coupon escrow. Fully provisioned bond obligations, earnings-limited dividends, and a finite commercial settlement counterparty. No automatic recapitalization after migration. Existing bond holders keep contractual principal/coupon amounts and saved positions. Share payouts become variable. Commercial service revenue is an explicit modeled proxy, not actual shipment revenue. Existing clearing history is retained. New tests reconcile every cash movement and long-run stock conservation.
+
+Phase 2 circulation safeguard: bounded exchange surplus recycling and previously proposed modest NPC operating expenditures fund the commercial counterparty without currency creation. Extended tests require a minimum 10,000-Mark commercial balance and continued bond purchases in the final 1,000 days.
+
+Further phase-2 refinement recycles excess issuer operating capital through commercial reinvestment and constrains service purchases to a funded budget. Long-run tests check both commercial revenue and new bond trades in the final 1,000 days.
