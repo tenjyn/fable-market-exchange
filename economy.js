@@ -273,7 +273,7 @@ const FMXEconomy = (() => {
       let w=1+(st.sectors.includes(s.sector)?4:0)+(st.regions.includes(s.region)?3:0);
       if(st.style==="defensive")w*=1/(1+20*s.volatility);
       if(st.style==="momentum")w*=Math.max(.2,1+6*change(s));
-      if(st.style==="contrarian"||st.style==="value")w*=Math.max(.2,1-6*change(s));
+      if(st.style==="contrarian"||st.style==="value")w*=Math.max(.2,1-(st.style==='contrarian'?2:6)*change(s));
       return w;
     };
     const wealth=equity(p,securities),reserve=Math.max(openingCash*st.reserve,wealth*st.reserve);
@@ -284,10 +284,12 @@ const FMXEconomy = (() => {
     const sell=owned.length>0&&(!buyable.length||rng()<sellChance);
     const candidates=sell?owned:buyable;
     if(!candidates.length)return {target:securities[0],action:"buy",qty:0};
-    const weights=candidates.map(s=>{const relative=s.basePrice?s.price/s.basePrice:1,share=wealth>0?(p.holdings[s.code]||0)*s.price/wealth:0,overweight=Math.max(0,share-.12);return sell?Math.max(.1,(1/weight(s))*(1+8*overweight+Math.max(0,relative-1)*3)):weight(s)*Math.max(.15,1-4*overweight)*Math.max(.35,Math.min(1.8,2-relative));});
+    const weights=candidates.map(s=>{const relative=s.basePrice?s.price/s.basePrice:1,share=wealth>0?(p.holdings[s.code]||0)*s.price/wealth:0,overweight=Math.max(0,share-.12);return sell?Math.max(.1,(1/weight(s))*(1+8*overweight+(st.style==='contrarian'?0:Math.max(0,relative-1)*3))):weight(s)*Math.max(.15,1-4*overweight)*(st.style==='contrarian'?1:Math.max(.35,Math.min(1.8,2-relative)));});
     let draw=rng()*weights.reduce((a,b)=>a+b,0),target=candidates.at(-1);
     for(let i=0;i<candidates.length;i++){draw-=weights[i];if(draw<0){target=candidates[i];break;}}
-    const qty=Math.min(1+Math.floor(rng()*st.maxOrder),sell?p.holdings[target.code]:buyLimit(target));
+    // Contrarians seek reversal opportunities, not guaranteed recovery to the opening quote.
+    // Limit order notional to 4.5% of equity, with a one-unit minimum for small accounts.
+    const qty=Math.min(1+Math.floor(rng()*st.maxOrder),st.style==='contrarian'?Math.max(1,Math.floor(wealth*.045/target.price)):Infinity,sell?p.holdings[target.code]:buyLimit(target));
     return {target,action:sell?"sell":"buy",qty};
   }
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]},external=[]){
