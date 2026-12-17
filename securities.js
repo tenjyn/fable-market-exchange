@@ -146,7 +146,7 @@ function activeMarketHistory(state,market){
     const closes=active.map(s=>({...s,price:s.history[day-turn+s.history.length-1]}));
     if(closes.some(s=>!Number.isFinite(s.price)||s.price<=0))continue;
     const old=byTurn.get(day),compatible=old?.basis===FMX_INDEX_BASIS;
-    out.push({turn:day,basis:FMX_INDEX_BASIS,indices:Object.fromEntries(marketIndices(closes).map(i=>[i.name,i.points])),inventory:compatible&&Number.isFinite(old.inventory)?old.inventory:null,shipments:compatible&&Number.isFinite(old.shipments)?old.shipments:null});
+    out.push({turn:day,basis:FMX_INDEX_BASIS,indices:Object.fromEntries(marketIndices(closes).map(i=>[i.name,i.points])),inventory:compatible&&Number.isFinite(old.inventory)?old.inventory:null,shipments:compatible&&Number.isFinite(old.shipments)?old.shipments:null,regionalBasis:old?.regionalBasis==='paid-regional-v1'?'paid-regional-v1':undefined,paidTurnoverCents:old?.regionalBasis==='paid-regional-v1'&&Number.isSafeInteger(old.paidTurnoverCents)?old.paidTurnoverCents:null,importInventory:old?.regionalBasis==='paid-regional-v1'&&Number.isSafeInteger(old.importInventory)?old.importInventory:null});
   }
   return out;
 }

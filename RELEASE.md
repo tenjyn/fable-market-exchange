@@ -47,3 +47,6 @@ Segregated operating cash and principal/coupon escrow. Fully provisioned bond ob
 Phase 2 circulation safeguard: bounded exchange surplus recycling and previously proposed modest NPC operating expenditures fund the commercial counterparty without currency creation. Extended tests require a minimum 10,000-Mark commercial balance and continued bond purchases in the final 1,000 days.
 
 Further phase-2 refinement recycles excess issuer operating capital through commercial reinvestment and constrains service purchases to a funded budget. Long-run tests check both commercial revenue and new bond trades in the final 1,000 days.
+
+## Living Economy phase 3
+Explicit physical cargo and destination consumption, funded shipments with freight and tariffs, regional public accounts and recycling. Preserve older history without retroactive turnover estimates. No new currency capitalization. Atlas, campaign, dashboard and almanac expose paid trade.
