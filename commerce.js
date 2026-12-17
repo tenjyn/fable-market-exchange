@@ -119,7 +119,7 @@ const FMXCommerce=(()=>{
    // Both raw and finished goods respond to sentiment, but physical prices are less volatile.
    return Math.max(1,Math.round(opening*Math.max(.55,Math.min(1.8,Math.pow(relative,benchmark ? .25 : .5)))));
  }
- function spotCents(s,inventory){const floor=manufacturedBenchmarks[s.code] ? .65 : .85;return Math.max(1,Math.round(physicalBaseCents(s)*Math.max(floor,Math.min(1.35,1+(100-inventory)/200))));}
+ function spotCents(s,inventory){const made=!!manufacturedBenchmarks[s.code],floor=made ? .45 : .85;return Math.max(1,Math.round(physicalBaseCents(s)*Math.max(floor,Math.min(1.35,1+(100-inventory)/(made?110:200)))));}
  function fundedEstimate(c,id,market,state){
    const r=recipes.find(x=>x.id===id),quote=market.find(s=>s.code===r?.output&&s.activeListing!==false);if(!r||!quote)throw Error("Unknown enterprise.");
    const w=c.workers[id]?.count||0,level=c.business?.[id]?.level||1,lots=r.lots*level+Math.floor(w/2),rates=taxRates[quote.region],g=state.commerce.goods;
