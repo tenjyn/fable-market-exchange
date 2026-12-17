@@ -30,6 +30,16 @@ const FMXCommerce=(()=>{
    }
    const t=regionalTotals(reg);return Object.values(t).every(n=>Number.isSafeInteger(n)&&n>=0)&&t.gross-t.issuer-t.recycled===t.cash;
  }
+ function dispatchCargo(state,issuer,reg,r,cargo,goods,x,qty,unit,freight,tariff,turn){
+     const source=reg.regions[r.from],dest=reg.regions[r.to],goodsCents=qty*unit,freightCents=qty*freight,tariffCents=qty*tariff,total=goodsCents+freightCents+tariffCents,company=issuer.rows[cargo.code]?.kind==="share"?issuer.rows[cargo.code]:null,issuerCents=company?goodsCents:0;
+     issuer.pool-=total;goods.inventory-=qty;x.inventory+=qty;x.lots+=qty;x.shipments++;x.goodsCents+=goodsCents;x.freightCents+=freightCents;x.tariffCents+=tariffCents;x.issuerCents+=issuerCents;
+     if(company){company.revenue+=goodsCents;company.cash+=goodsCents;source.issuerReceipts+=goodsCents;}else{source.goodsReceipts+=goodsCents;source.producerCash+=goodsCents;}
+     source.freightReceipts+=freightCents;source.carrierCash+=freightCents;source.exportedLots+=qty;
+     dest.tariffReceipts+=tariffCents;dest.treasuryCash+=tariffCents;dest.importPayments+=total;dest.importedLots+=qty;
+     cargo.supply=Math.max(25,Math.min(250,goods.inventory));cargo.demand=Math.max(25,Math.min(250,(cargo.demand||100)+Math.min(8,qty*.4)));
+     state.shipments.push({route:r.id,from:cargo.code,to:cargo.code,code:cargo.code,fromRegion:r.from,toRegion:r.to,qty,goodsCents,freightCents,tariffCents,totalCents:total,turn,basis:"paid-regional-v1"});
+   return state.shipments.at(-1);
+ }
  function paidShipments(state,market,issuer,turn){
    const reg=issuer.regional||(issuer.regional=createRegional(turn-1));
    if(!validRegional(reg)||reg.through!==turn-1)throw Error("Regional trade ledger requires a consecutive close.");
@@ -45,13 +55,7 @@ const FMXCommerce=(()=>{
      const base=Math.max(1,Math.round(lotPrice(cargo)*100)),scarcity=Math.max(.85,Math.min(1.25,1+(100-goods.inventory)/200)),unit=Math.max(1,Math.round(base*scarcity)),freight=Math.max(1,Math.round(unit*r.freightRate)),tariff=Math.round(unit*(taxRates[r.to]?.[1]||0)),all=unit+freight+tariff;
      const qty=Math.floor(Math.max(0,Math.min(r.capacity,goods.inventory-70,r.capacity-x.inventory,Math.floor(Math.max(0,issuer.pool-2500000)/all))));
      if(!qty)continue;
-     const source=reg.regions[r.from],dest=reg.regions[r.to],goodsCents=qty*unit,freightCents=qty*freight,tariffCents=qty*tariff,total=goodsCents+freightCents+tariffCents,company=issuer.rows[cargo.code]?.kind==="share"?issuer.rows[cargo.code]:null,issuerCents=company?goodsCents:0;
-     issuer.pool-=total;goods.inventory-=qty;x.inventory+=qty;x.lots+=qty;x.shipments++;x.goodsCents+=goodsCents;x.freightCents+=freightCents;x.tariffCents+=tariffCents;x.issuerCents+=issuerCents;
-     if(company){company.revenue+=goodsCents;company.cash+=goodsCents;source.issuerReceipts+=goodsCents;}else{source.goodsReceipts+=goodsCents;source.producerCash+=goodsCents;}
-     source.freightReceipts+=freightCents;source.carrierCash+=freightCents;source.exportedLots+=qty;
-     dest.tariffReceipts+=tariffCents;dest.treasuryCash+=tariffCents;dest.importPayments+=total;dest.importedLots+=qty;
-     cargo.supply=Math.max(25,Math.min(250,goods.inventory));cargo.demand=Math.max(25,Math.min(250,(cargo.demand||100)+Math.min(8,qty*.4)));
-     state.shipments.push({route:r.id,from:cargo.code,to:cargo.code,code:cargo.code,fromRegion:r.from,toRegion:r.to,qty,goodsCents,freightCents,tariffCents,totalCents:total,turn,basis:"paid-regional-v1"});
+     dispatchCargo(state,issuer,reg,r,cargo,goods,x,qty,unit,freight,tariff,turn);
    }
    reg.through=turn;if(!validRegional(reg))throw Error("Regional cash or cargo invariant failed.");return state.shipments;
  }
@@ -77,7 +81,11 @@ const FMXCommerce=(()=>{
  function workforce(raw,firms){return Object.fromEntries(firms.map(id=>{const w=raw?.[id];return [id,{count:Number.isSafeInteger(w?.count)&&w.count>=0&&w.count<=maxStaff?w.count:0,arrears:finite(w?.arrears,0,1e9),accrued:finite(w?.accrued,0,1e9)}];}));}
  function staff(c,id,action,a){if(!c.firms.includes(id))throw Error("Workshop not owned.");const w=c.workers[id]||(c.workers[id]={count:0,arrears:0});if(action==="hire"){if(w.count>=maxStaff||w.arrears||a.cash<10)throw Error("Recruitment unavailable: check cash, capacity or arrears.");a.cash=money(a.cash-10);w.count++;return 10;}if(action==="dismiss"){if(!w.count)throw Error("No employees to dismiss.");w.count--;return 0;}if(action==="pay"){const paid=money(Math.min(a.cash,w.arrears));if(!paid)throw Error("No payable wages or cash.");a.cash=money(a.cash-paid);w.arrears=money(w.arrears-paid);return paid;}throw Error("Unknown staffing action.");}
  function payroll(c,a,turn){if(turn<=c.lastPayroll)return 0;let paid=0;const elapsed=turn-c.lastPayroll,periods=Math.floor(turn/12)-Math.floor(c.lastPayroll/12);for(const w of Object.values(c.workers)){const rate=w.count*wage/12,tail=periods?turn%12:elapsed,due=periods?elapsed-tail:0;w.accrued=money(Math.min(1e9,(w.accrued||0)+rate*due));if(periods){w.arrears=money(Math.min(1e9,w.arrears+w.accrued));w.accrued=0;const n=money(Math.min(a.cash,w.arrears));a.cash=money(a.cash-n);w.arrears=money(w.arrears-n);paid+=n;}w.accrued=money(Math.min(1e9,w.accrued+rate*tail));}c.lastPayroll=turn;return money(paid);}
- function localCampaign(raw){return {mode:Object.hasOwn(difficulty,raw?.mode)?raw.mode:"standard",firms:recipes.filter(r=>Array.isArray(raw?.firms)&&raw.firms.includes(r.id)).map(r=>r.id),workers:workforce(raw?.workers,recipes.filter(r=>Array.isArray(raw?.firms)&&raw.firms.includes(r.id)).map(r=>r.id)),lastPayroll:Number.isSafeInteger(raw?.lastPayroll)&&raw.lastPayroll>=0?raw.lastPayroll:0,lastProduction:Number.isSafeInteger(raw?.lastProduction)&&raw.lastProduction>=0?raw.lastProduction:-1,accounts:Object.fromEntries(desks.map(d=>{const a=raw?.accounts?.[d.id];return [d.id,{cash:finite(a?.cash,5000),debt:finite(a?.debt),deposit:finite(a?.deposit)}]})),lastBankTurn:Number.isSafeInteger(raw?.lastBankTurn)&&raw.lastBankTurn>=0?raw.lastBankTurn:0};}
+ const statsFields=["batches","revenue","cost","tax","setup","wages"];
+ const emptyStats=()=>({level:1,...zeroFields(statsFields)});
+ function validBusiness(c){return (!c.business||typeof c.business==="object"&&!Array.isArray(c.business)&&Object.entries(c.business).every(([id,x])=>recipes.some(r=>r.id===id)&&nonnegative(x,statsFields)&&Number.isSafeInteger(x.level)&&x.level>=1&&x.level<=3))&&(!c.merchant||nonnegative(c.merchant,["orders","lots","revenue","cost","tax"]))}
+ function business(c,id){if(!c.business)c.business={};return c.business[id]||(c.business[id]=emptyStats());}
+ function localCampaign(raw){return {business:structuredClone(raw?.business||{}),merchant:structuredClone(raw?.merchant||zeroFields(["orders","lots","revenue","cost","tax"])),mode:Object.hasOwn(difficulty,raw?.mode)?raw.mode:"standard",firms:recipes.filter(r=>Array.isArray(raw?.firms)&&raw.firms.includes(r.id)).map(r=>r.id),workers:workforce(raw?.workers,recipes.filter(r=>Array.isArray(raw?.firms)&&raw.firms.includes(r.id)).map(r=>r.id)),lastPayroll:Number.isSafeInteger(raw?.lastPayroll)&&raw.lastPayroll>=0?raw.lastPayroll:0,lastProduction:Number.isSafeInteger(raw?.lastProduction)&&raw.lastProduction>=0?raw.lastProduction:-1,accounts:Object.fromEntries(desks.map(d=>{const a=raw?.accounts?.[d.id];return [d.id,{cash:finite(a?.cash,5000),debt:finite(a?.debt),deposit:finite(a?.deposit)}]})),lastBankTurn:Number.isSafeInteger(raw?.lastBankTurn)&&raw.lastBankTurn>=0?raw.lastBankTurn:0};}
  function setting(mode){return Object.hasOwn(difficulty,mode)?difficulty[mode]:difficulty.standard;}
  function manufacturing(goods){const records=[];for(const r of recipes){const out=goods[r.output];if(!out||Object.entries(r.inputs).some(([c,n])=>!goods[c]||goods[c].inventory<n)||out.inventory+r.lots>10000)continue;for(const [c,n] of Object.entries(r.inputs))goods[c].inventory-=n;out.inventory+=r.lots;records.push(r.id);}return records;}
  function openFirm(c,id,a){const r=recipes.find(x=>x.id===id);if(!r||c.firms.includes(id))throw Error("Choose a new workshop.");const cost=money(r.cost*setting(c.mode).fee);if(a.cash<cost)throw Error("Insufficient cash for setup.");a.cash=money(a.cash-cost);c.firms.push(id);c.workers[id]={count:0,arrears:0,accrued:0};return cost;}
@@ -85,6 +93,69 @@ const FMXCommerce=(()=>{
  function estimate(c,id,market,treasury){const r=recipes.find(x=>x.id===id),quote=market.find(s=>s.code===r?.output);if(!r||!quote)throw Error("Unknown enterprise.");const workers=c.workers[id]?.count||0,lots=r.lots+Math.floor(workers/2),rates=taxRates[quote.region]||[0,0];const inputs=money(Object.entries(r.inputs).reduce((sum,[code,n])=>sum+lotPrice(market.find(s=>s.code===code))*n,0)),tariff=treasury?money(Object.entries(r.inputs).reduce((sum,[code,n])=>{const x=market.find(s=>s.code===code);return sum+(x.region!==quote.region?lotPrice(x)*n*rates[1]:0);},0)):0,fee=money(r.fee*setting(c.mode).fee),cost=money(inputs+fee+tariff),revenue=money(lotPrice(quote)*lots),tax=treasury?money(Math.max(0,revenue-cost)*rates[0]):0,profit=money(revenue-cost-tax),dailyWages=workers*wage/12,net=money(profit-dailyWages),setup=money(r.cost*setting(c.mode).fee);return {inputs,fee,cost,tariff,revenue,tax,profit,lots,dailyWages,net,setup,payback:net>0?Math.ceil(setup/net):null};}
  function operate(c,id,a,goods,market,turn,treasury){const r=recipes.find(x=>x.id===id);if(!r||!c.firms.includes(id))throw Error("Workshop not owned.");if(c.lastProduction===turn)throw Error("One commercial batch per market turn.");const w=c.workers[id]||{count:0,arrears:0};if(w.arrears)throw Error('Settle wage arrears before production.');const lots=r.lots+Math.floor(w.count/2),out=goods[r.output],quote=market.find(s=>s.code===r.output);if(!out||!quote||out.inventory+lots>10000||Object.entries(r.inputs).some(([code,n])=>!goods[code]||goods[code].inventory<n||!market.some(s=>s.code===code)))throw Error("Inputs unavailable or output warehouse full.");const {cost,revenue,tax,tariff,profit}=estimate(c,id,market,treasury);if(a.cash<cost)throw Error("Insufficient working capital.");
  for(const [code,n] of Object.entries(r.inputs))goods[code].inventory-=n;out.inventory+=lots;a.cash=money(a.cash-cost+revenue-tax);if(treasury&&treasury[quote.region]){treasury[quote.region].tax=money(treasury[quote.region].tax+tax);treasury[quote.region].tariff=money(treasury[quote.region].tariff+tariff);}c.lastProduction=turn;return {cost,revenue,profit:money(revenue-cost-tax),tax,tariff,lots};}
+ // Phase IV: funded production, trade and fiscal transactions. No new capitalization.
+ const commercialFields=["poolIn","poolOut","setup","inputs","fees","wages","merchantCosts","workshopSales","merchantSales","loans","repayments","taxes","tariffs","publicSpent","batches","merchantOrders","merchantLots"];
+ function createEnterprise(){return {version:1,...zeroFields(commercialFields),public:Object.fromEntries(Object.keys(taxRates).map(r=>[r,{tax:0,tariff:0,cash:0,spent:0}]))};}
+ function validEnterprise(v){
+   if(!v||v.version!==1||!nonnegative(v,commercialFields)||!v.public||Object.keys(v.public).length!==Object.keys(taxRates).length)return false;
+   for(const r of Object.keys(taxRates)){const x=v.public[r];if(!nonnegative(x,["tax","tariff","cash","spent"])||x.cash!==x.tax+x.tariff-x.spent)return false;}
+   const sum=k=>Object.values(v.public).reduce((n,x)=>n+x[k],0);
+   return v.poolIn===v.setup+v.inputs+v.fees+v.wages+v.merchantCosts+v.repayments&&v.poolOut===v.workshopSales+v.merchantSales+v.loans&&sum("tax")===v.taxes&&sum("tariff")===v.tariffs&&sum("spent")===v.publicSpent;
+ }
+ function enterpriseTotals(v){return v?{...v,cash:Object.values(v.public).reduce((n,x)=>n+x.cash,0)}:null;}
+ function ledger(issuer){if(!issuer)throw Error("Commercial funding is not initialized.");const v=issuer.enterprise||(issuer.enterprise=createEnterprise());if(!validEnterprise(v))throw Error("Invalid enterprise ledger.");return v;}
+ function cent(n){const v=Math.round(n*100);if(!Number.isSafeInteger(v)||v<0)throw Error("Invalid monetary amount.");return v;}
+ function inflow(issuer,key,n){const v=ledger(issuer);v[key]+=n;v.poolIn+=n;issuer.pool+=n;}
+ function outflow(issuer,key,n){if(n>Math.max(0,issuer.pool-2500000))throw Error("Commercial buyer has insufficient funded liquidity.");const v=ledger(issuer);v[key]+=n;v.poolOut+=n;issuer.pool-=n;}
+ function publicReceipt(issuer,region,tax,tariff){const v=ledger(issuer),x=v.public[region];if(!x)throw Error("Unknown tax jurisdiction.");x.tax+=tax;x.tariff+=tariff;x.cash+=tax+tariff;v.taxes+=tax;v.tariffs+=tariff;}
+ function recycleEnterprise(issuer,turn){const v=issuer.enterprise;if(!v||turn%12!==0)return;for(const x of Object.values(v.public)){const n=Math.floor(x.cash*.25);x.cash-=n;x.spent+=n;v.publicSpent+=n;issuer.pool+=n;}}
+ function spotCents(s,inventory){return Math.max(1,Math.round(lotPrice(s)*100*Math.max(.85,Math.min(1.35,1+(100-inventory)/200))));}
+ function fundedEstimate(c,id,market,state){
+   const r=recipes.find(x=>x.id===id),quote=market.find(s=>s.code===r?.output&&s.activeListing!==false);if(!r||!quote)throw Error("Unknown enterprise.");
+   const w=c.workers[id]?.count||0,level=c.business?.[id]?.level||1,lots=r.lots*level+Math.floor(w/2),rates=taxRates[quote.region],g=state.commerce.goods;
+   let inputs=0,tariff=0,freight=0;for(const [code,n] of Object.entries(r.inputs)){const x=market.find(s=>s.code===code&&s.activeListing!==false);if(!x||!g[code])throw Error("Input unavailable.");const value=spotCents(x,g[code].inventory)*n*level;inputs+=value;if(x.region!==quote.region){tariff+=Math.round(value*rates[1]);freight+=Math.round(value*.06);}}
+   const fee=cent(r.fee*setting(c.mode).fee*level),cost=inputs+tariff+freight+fee,revenue=spotCents(quote,g[r.output]?.inventory??100)*lots,tax=Math.round(Math.max(0,revenue-cost)*rates[0]),profit=revenue-cost-tax,dailyWages=w*wage/12,setup=money(r.cost*setting(c.mode).fee);
+   return {inputs:inputs/100,fee:fee/100,freight:freight/100,cost:cost/100,tariff:tariff/100,revenue:revenue/100,tax:tax/100,profit:profit/100,lots,level,dailyWages,net:money(profit/100-dailyWages),setup,payback:profit/100>dailyWages?Math.ceil(setup/(profit/100-dailyWages)):null,region:quote.region,funded:revenue<=Math.max(0,(state.issuers?.pool||0)-2500000)+inputs+fee+freight};
+ }
+ function fundedOperate(c,id,a,state,market){
+   const r=recipes.find(x=>x.id===id);if(!r||!c.firms.includes(id))throw Error("Workshop not owned.");if(c.lastProduction===state.turn)throw Error("One commercial batch or merchant shipment per market turn.");if(c.workers[id]?.arrears)throw Error("Settle wage arrears before production.");
+   const g=state.commerce.goods,q=fundedEstimate(c,id,market,state),issuer=state.issuers;ledger(issuer);
+   if(!g[r.output]||g[r.output].inventory+q.lots>10000||Object.entries(r.inputs).some(([code,n])=>!g[code]||g[code].inventory<n*q.level))throw Error("Inputs unavailable or output warehouse full.");
+   if(cent(a.cash)<cent(q.cost))throw Error("Insufficient working capital.");if(!q.funded)throw Error("Commercial buyer lacks funded demand.");
+   inflow(issuer,"inputs",cent(q.inputs));inflow(issuer,"fees",cent(q.fee+q.freight));outflow(issuer,"workshopSales",cent(q.revenue));publicReceipt(issuer,q.region,cent(q.tax),cent(q.tariff));
+   a.cash=money(a.cash-q.cost+q.revenue-q.tax);
+   for(const [code,n] of Object.entries(r.inputs))g[code].inventory-=n*q.level;g[r.output].inventory+=q.lots;
+   const b=business(c,id);b.batches++;b.revenue+=cent(q.revenue);b.cost+=cent(q.cost);b.tax+=cent(q.tax);c.lastProduction=state.turn;
+   const t=state.commerce.treasury[q.region];t.tax=money(t.tax+q.tax);t.tariff=money(t.tariff+q.tariff);issuer.enterprise.batches++;
+   return q;
+ }
+ function fundedFirm(c,id,a,state,action){
+   const r=recipes.find(x=>x.id===id),issuer=state.issuers;ledger(issuer);if(!r)throw Error("Unknown workshop.");let cost=0;
+   if(action==="found"){cost=openFirm(c,id,a);business(c,id).level=1;}
+   else {if(!c.firms.includes(id))throw Error("Workshop not owned.");const b=business(c,id),w=c.workers[id];if(action==="expand"){if(b.level>=3||w?.arrears)throw Error("Expansion unavailable.");cost=money(r.cost*setting(c.mode).fee*b.level);if(a.cash<cost)throw Error("Insufficient expansion capital.");a.cash=money(a.cash-cost);b.level++;}
+   else if(action==="close"){if(w&&(w.arrears||w.accrued||w.count))throw Error("Dismiss staff and settle all wage obligations before closing.");c.firms=c.firms.filter(x=>x!==id);delete c.workers[id];}
+   else throw Error("Unknown enterprise action.");}
+   if(cost){inflow(issuer,"setup",cent(cost));business(c,id).setup+=cent(cost);}return cost;
+ }
+ function fundedStaff(c,id,action,a,state){ledger(state.issuers);const n=staff(c,id,action,a);if(n){inflow(state.issuers,"wages",cent(n));business(c,id).wages+=cent(n);}return n;}
+ function fundedPayroll(c,a,turn,state){const n=payroll(c,a,turn);if(n)inflow(state.issuers,"wages",cent(n));return n;}
+ function fundedLoan(a,amount,turn,state,action){const issuer=state.issuers;ledger(issuer);if(action==="borrow"){if(!Number.isSafeInteger(amount)||amount<1||a.bank.debt+amount>1000)throw Error("Loan must be whole Marks, within the ₥1,000 credit limit.");if(cent(amount)>Math.max(0,issuer.pool-2500000))throw Error("Commercial lender lacks liquidity.");borrow(a,amount,turn);outflow(issuer,"loans",cent(amount));}else if(action==="repay"){repay(a,amount);inflow(issuer,"repayments",cent(amount));}else throw Error("Invalid bank action.");}
+ function merchantQuote(state,market,id){
+   const r=physicalRoutes.find(x=>x.id===id),issuer=state.issuers,reg=issuer?.regional,cargo=market.find(s=>s.code===r?.code&&s.activeListing!==false),g=state.commerce.goods[r?.code];if(!r||!cargo||!g)throw Error("Unknown merchant route.");const stock=reg?.routes[id]?.inventory||0;
+   const unit=spotCents(cargo,g.inventory),freight=Math.max(1,Math.round(unit*r.freightRate)),tariff=Math.round(unit*taxRates[r.to][1]),cost=unit+freight+tariff;
+   // Destination bids rise when imported stock is scarce. Price spread can be negative.
+   const sale=Math.max(1,Math.round(lotPrice(cargo)*100*(1.05+.65*(1-stock/r.capacity)))),max=state.commerce.routeState[id]?Math.floor(Math.max(0,Math.min(r.capacity-stock,g.inventory-70,r.capacity-(state.commerce.shipments||[]).filter(x=>x.route===id&&x.turn===state.turn).reduce((n,x)=>n+x.qty,0),Math.floor(Math.max(0,(issuer?.pool||0)-2500000)/sale)))):0;
+   return {route:r,unit,freight,tariff,cost,sale,max,stock};
+ }
+ function merchantTrade(c,a,state,market,id,qty){
+   if(c.lastProduction===state.turn)throw Error("One commercial batch or merchant shipment per market turn.");
+   const issuer=state.issuers,q=merchantQuote(state,market,id),r=q.route;if(!Number.isSafeInteger(qty)||qty<1||qty>q.max)throw Error("Quantity exceeds route, stock, or funded demand.");const cost=q.cost*qty,revenue=q.sale*qty,tax=Math.round(Math.max(0,revenue-cost)*taxRates[r.to][0]);if(cent(a.cash)<cost)throw Error("Insufficient merchant working capital.");
+   ledger(issuer);const reg=issuer.regional||(issuer.regional=createRegional(state.turn));if(reg.through!==state.turn)throw Error("Regional market must be settled first.");
+   const cargo=market.find(s=>s.code===r.code),g=state.commerce.goods[r.code],x=reg.routes[id];inflow(issuer,"merchantCosts",cost);const shipment=dispatchCargo(state.commerce,issuer,reg,r,cargo,g,x,qty,q.unit,q.freight,q.tariff,state.turn);shipment.merchant=true;
+   outflow(issuer,"merchantSales",revenue);publicReceipt(issuer,r.to,tax,0);a.cash=money(a.cash+(revenue-cost-tax)/100);
+   const m=c.merchant||(c.merchant=zeroFields(["orders","lots","revenue","cost","tax"]));m.orders++;m.lots+=qty;m.revenue+=revenue;m.cost+=cost;m.tax+=tax;c.lastProduction=state.turn;issuer.enterprise.merchantOrders++;issuer.enterprise.merchantLots+=qty;
+   if(!validRegional(reg))throw Error("Regional trade invariant failed.");return {qty,cost:cost/100,revenue:revenue/100,tax:tax/100,profit:(revenue-cost-tax)/100};
+ }
  function bankDesk(c,id,a,action,amount){const b=c.accounts[id];if(!desks.some(d=>d.id===id)||!b||!Number.isFinite(amount)||amount<=0||amount>1e6||money(amount)!==amount)throw Error("Invalid banking request.");if(action==="deposit"){if(a.cash<amount)throw Error("Insufficient cash.");a.cash-=amount;b.cash+=amount;b.deposit+=amount;}else if(action==="withdraw"){if(b.deposit<amount||b.cash<amount)throw Error("Insufficient deposit or bank liquidity.");a.cash+=amount;b.cash-=amount;b.deposit-=amount;}else if(action==="loan"){if(b.debt+amount>1000||b.cash<amount)throw Error("Desk credit or liquidity limit.");a.cash+=amount;b.cash-=amount;b.debt+=amount;}else if(action==="repayment"){if(b.debt<amount||a.cash<amount)throw Error("Repayment exceeds debt or cash.");a.cash-=amount;b.cash+=amount;b.debt-=amount;}else throw Error("Unknown action.");a.cash=money(a.cash);for(const k of ["cash","debt","deposit"])b[k]=money(b[k]);}
  function bankTick(c,turn){if(turn<=c.lastBankTurn)return;const periods=Math.min(1000,Math.floor(turn/12)-Math.floor(c.lastBankTurn/12)),d=setting(c.mode);for(const desk of desks){const b=c.accounts[desk.id];for(let i=0;i<periods;i++){b.debt=money(Math.min(1e9,b.debt*(1+desk.loan*d.loan/.02)));b.deposit=money(Math.min(1e9,b.deposit*(1+desk.deposit*d.deposit/.008)));}}c.lastBankTurn=turn;}
  function sharedCampaign(raw,mode){const c=localCampaign(raw);c.mode=mode;for(const b of Object.values(c.accounts))b.cash=0;return c;}
@@ -115,5 +186,5 @@ const FMXCommerce=(()=>{
   b.cash=money(b.cash+a.cash);for(const [code,qty] of Object.entries(a.holdings))b.holdings[code]=(b.holdings[code]||0)+qty;
   a.cash=0;a.holdings={};a.status="inactive";a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
  }
- return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
+ return {taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
