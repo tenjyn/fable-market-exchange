@@ -162,7 +162,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
     await page.locator("#campaignApply").click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")||"{}").commerce?.campaign?.mode==="hard");
     assert.equal(await page.locator("#campaignMode").inputValue(),"hard");
     await page.locator("#campaignFirms article").filter({hasText:"Milling house"}).getByRole("button",{name:"Found enterprise"}).click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")||"{}").commerce?.campaign?.firms.includes("mill"));
-    assert.match(await page.locator("#campaignFirms").innerText(),/Owned/);
+    assert.match(await page.locator("#campaignFirms").innerText(),/Owned/);assert.equal(await page.locator("#merchantRoute option").count(),9);assert.match(await page.locator("#merchantQuote").innerText(),/Destination bid/);assert.ok(await page.locator("#campaignFirms article").filter({hasText:"Milling house"}).getByRole("button",{name:"Expand workshop"}).isVisible());assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")).issuers.enterprise.setup>0));
     await page.locator("#deskAmount").fill("50");
     await page.locator('[data-action="deposit"]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")||"{}").commerce?.campaign?.accounts.frog.deposit===50);
     assert.match(await page.locator("#deskLedger").innerText(),/Your deposits ₥50.00/);
