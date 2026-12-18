@@ -194,6 +194,10 @@ const close = () => new Promise(resolve=>server.close(resolve));
     assert.ok(await small.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile registry overflow");
     await small.goto(url+"/archive.html");
     assert.ok(await small.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile gazette overflow");
+    await small.goto(url+"/campaign.html");
+    await small.locator("#companyReview summary").click();
+    assert.equal(await small.locator("#companyReview article").count(),10);
+    assert.ok(await small.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"mobile campaign overflow");
     await mobile.close();
     const reduced=await browser.newContext({reducedMotion:"reduce",viewport:{width:390,height:844}}),rp=await reduced.newPage();monitor(rp);await rp.goto(url+"/index.html");assert.ok(await rp.locator("#tickerPause").isDisabled());assert.equal(await rp.locator("#quotesContent").evaluate(el=>el.getAnimations().length),0);assert.ok(await rp.locator("#quotesViewport").evaluate(el=>el.scrollWidth>el.clientWidth));await reduced.close();
     // Clock test uses a separate saved game and fixed Central dates.
@@ -241,3 +245,4 @@ const close = () => new Promise(resolve=>server.close(resolve));
     await close();
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
