@@ -229,19 +229,20 @@ const FMXCommerce=(()=>{
  function validIndustry(industry,turn=Number.MAX_SAFE_INTEGER){
    return !!industry&&typeof industry==="object"&&!Array.isArray(industry)&&Object.entries(industry).every(([key,x])=>{
      const id=industryRecipe(key);
+     if(x&&((x.closedAt!==undefined&&(!Number.isSafeInteger(x.closedAt)||x.closedAt<0||x.closedAt>turn))||(x.lastResult!==undefined&&!Number.isSafeInteger(x.lastResult))||(x.lossPeriods!==undefined&&(!Number.isSafeInteger(x.lossPeriods)||x.lossPeriods<0))))return false;
      if(!Object.hasOwn(industrialOwners,id)||!industryKeys(id).includes(key)||!x||!["relaxed","standard","hard"].includes(x.mode)||!Array.isArray(x.firms)||x.firms.length>1||x.firms.some(k=>k!==id)||!Number.isSafeInteger(x.lastProduction)||x.lastProduction< -1||x.lastProduction>turn||!Number.isSafeInteger(x.lastPayroll)||x.lastPayroll<0||x.lastPayroll>turn||!x.workers||!x.business||!validBusiness(x)||x.policy!==undefined&&!validPolicy(x.policy,turn))return false;
      if(Object.keys(x.business).some(k=>k!==id)||Object.keys(x.workers).length!==x.firms.length)return false;
      return x.firms.every(k=>{const w=x.workers[k];return !!x.business[k]&&w&&Number.isSafeInteger(w.count)&&w.count>=0&&w.count<=maxStaff&&[w.accrued,w.arrears].every(n=>Number.isFinite(n)&&n>=0&&n<=1e9);});
    });
  }
  function industryReport(state){
-   const rows=Object.entries(state.commerce.industry||{}).map(([key,c])=>{const id=industryRecipe(key),p=c.policy||industryPolicy();return {id,key,owner:industryOwner(key),active:c.firms.includes(id),...c.business[id],staff:c.workers[id]?.count||0,arrears:c.workers[id]?.arrears||0,...p};});
+   const rows=Object.entries(state.commerce.industry||{}).map(([key,c])=>{const id=industryRecipe(key),p=c.policy||industryPolicy();return {id,key,owner:ownerOf(state,key),active:c.firms.includes(id),...c.business[id],staff:c.workers[id]?.count||0,arrears:c.workers[id]?.arrears||0,...p};});
    return rows.map(x=>{const lots=rows.filter(y=>y.id===x.id).reduce((n,y)=>n+y.lots,0);return {...x,share:lots?x.lots/lots:null};});
  }
  function industryStep(state,market,controls={}){
    const industry=state.commerce.industry||(state.commerce.industry={}),turn=state.turn,mode=state.commerce.campaign.mode;
    if(!validIndustry(industry,turn))throw Error("Invalid institutional workshop ledger.");
-   for(const [key,c] of Object.entries(industry)){const a=state.profiles[industryOwner(key)];if(!a)continue;c.mode=mode;fundedPayroll(c,a,turn,state);}
+   for(const [key,c] of Object.entries(industry)){const a=state.profiles[ownerOf(state,key)];if(!a)continue;c.mode=mode;fundedPayroll(c,a,turn,state);}
    if(controls.halted||controls.paused)return;
    industryRecipeStep(state,market,controls,recipes[(turn-1)%recipes.length],industry,turn,mode);
    const extra=recipes[(turn+2)%recipes.length];
@@ -258,7 +259,7 @@ const FMXCommerce=(()=>{
    const wageDays=c=>Math.max(9,Math.min(24,c.lastProduction<0?12:turn-c.lastProduction));
    const margin=(q,c)=>q.profit-wageDays(c)*q.dailyWages;
    const reason=(a,c,q)=>{
-     if(!a||a.status==="inactive"||c.business[id]?.windingDown)return "Inactive";
+     if(!a||a.status==="inactive"||a.life?.phase==="Restructuring"||c.business[id]?.windingDown)return "Inactive";
      if(c.workers[id]?.arrears)return "Wage arrears";
      if(g[r.output].inventory>90||g[r.output].inventory+q.lots>10000)return "Oversupply";
      if(Object.entries(r.inputs).some(([code,n])=>g[code].inventory<50+n*q.level))return "Inputs unavailable";
@@ -268,14 +269,14 @@ const FMXCommerce=(()=>{
    };
    const candidates=[];
    for(const key of keys){
-     const a=state.profiles[industryOwner(key)];if(!a)continue;
+     const a=state.profiles[ownerOf(state,key)];if(!a)continue;
      let c=industry[key];
      if(!c||!c.firms.includes(id)){
        if(key!==id&&((industry[id]?.business[id]?.batches||0)<6||g[r.output].inventory>88))continue;
-       if(c)continue; // Corporate reopening is deferred to the lifecycle phase.
-       c={mode,firms:[],workers:{},business:{},lastPayroll:turn,lastProduction:-1};
-       const q=fundedEstimate(c,id,market,state);
-       if(!reason(a,c,q)&&a.cash>=1000+q.setup+q.cost)candidates.push({key,c,a,q,found:true});
+       if(c&&(c.closedAt===undefined||turn-c.closedAt<48))continue;
+       c=c||{mode,firms:[],workers:{},business:{},lastPayroll:turn,lastProduction:-1};
+       const q=c.closedAt!==undefined?quoted(c,1,0):fundedEstimate(c,id,market,state);
+       if(!reason(a,c.closedAt!==undefined?{business:{},workers:{}}:c,q)&&a.cash>=1000+q.setup+q.cost)candidates.push({key,c,a,q,found:true});
        continue;
      }
      const p=c.policy||(c.policy=industryPolicy()),b=c.business[id],w=c.workers[id];
@@ -296,7 +297,8 @@ const FMXCommerce=(()=>{
    if(!winner)return;
    const {key,c,a}=winner;
    let q=winner.q;
-   if(winner.found){fundedFirm(c,id,a,state,"found");industry[key]=c;c.policy=industryPolicy();c.policy.reviews=1;c.policy.lastReview=turn;c.policy.streak=1;}
+   if(winner.found){fundedFirm(c,id,a,state,"found");industry[key]=c;if(c.closedAt!==undefined){delete c.closedAt;c.lossPeriods=0;note(a,turn,"Reopened "+id);}
+     c.policy=c.policy||industryPolicy();c.policy.reviews++;c.policy.lastReview=turn;c.policy.streak=1;}
    else {
      const p=c.policy,b=c.business[id],w=c.workers[id],base=margin(q,c);
      // Reinvest only after sustained viable demand and demonstrated production, at most
@@ -352,15 +354,106 @@ const FMXCommerce=(()=>{
  function borrow(a,amount,turn){if(!Number.isSafeInteger(amount)||amount<1||a.bank.debt+amount>1000)throw Error("Loan must be whole Marks, within the ₥1,000 credit limit.");a.cash=money(a.cash+amount);a.bank.debt=money(a.bank.debt+amount);a.bank.lastTurn=Math.max(a.bank.lastTurn,turn);}
  function repay(a,amount){if(!Number.isFinite(amount)||amount<=0||amount>a.cash||amount>a.bank.debt||money(amount)!==amount)throw Error("Invalid repayment.");a.cash=money(a.cash-amount);a.bank.debt=money(a.bank.debt-amount);}
  function interest(a,turn){if(turn<=a.bank.lastTurn)return 0;const periods=Math.floor(turn/12)-Math.floor(a.bank.lastTurn/12),old=a.bank.debt;for(let i=0;i<Math.min(periods,10000)&&a.bank.debt<1e12;i++)a.bank.debt=money(a.bank.debt*1.02);a.bank.lastTurn=turn;return money(a.bank.debt-old);}
- function reorganize(profiles,market,action,source,target,turn){
+ // V.D. Resolve subsidiaries through subsequent mergers without rewriting their history.
+ function parentOf(profiles,name){
+   const seen=new Set();
+   while(profiles[name]?.life?.parent){
+     if(seen.has(name))throw Error("Circular ownership.");
+     seen.add(name);name=profiles[name].life.parent;
+   }
+   return name;
+ }
+ function ownerOf(state,key){return parentOf(state.profiles,industryOwner(key));}
+ const phases=["Operating","Restructuring","Bankrupt","Merged","Acquired"];
+ function lifeOf(p){
+   return p.life||(p.life={phase:"Operating",parent:null,stress:0,score:75,review:0,since:0,restarts:0});
+ }
+ function validLife(profiles,turn,names){
+   if(!profiles)return false;
+   for(const [name,p] of Object.entries(profiles)){
+     const x=p?.life;if(x===undefined)continue;
+     if(!names.includes(name)||!x||!phases.includes(x.phase)||!nonnegative(x,["score","stress","review","since","restarts"])||x.score>100||x.since>turn||x.review>turn)return false;
+     const absorbed=["Merged","Acquired"].includes(x.phase);
+     if(absorbed?(!names.includes(x.parent)||!Object.hasOwn(profiles,x.parent)):x.parent!==null)return false;
+     if((absorbed||x.phase==="Bankrupt")!==(p.status==="inactive"))return false;
+     try{parentOf(profiles,name);}catch{return false;}
+   }
+   return true;
+ }
+ function note(p,day,message){p.history.push("[Turn "+day+"] "+message);p.history=p.history.slice(-50);}
+ function workshops(state,name){return Object.entries(state.commerce.industry).filter(([key])=>ownerOf(state,key)===name);}
+ function claims(state,name){
+   return money(workshops(state,name).reduce((sum,[key,c])=>{
+     const w=c.workers[industryRecipe(key)];return sum+(w?.arrears||0)+(w?.accrued||0);
+   },0));
+ }
+ function corporateReport(state,market){
+   return Object.entries(state.profiles).map(([name,p])=>{
+     const debt=claims(state,name),net=money(p.cash+market.reduce((n,s)=>n+(p.holdings[s.code]||0)*s.price,0)-debt);
+     const phase=p.life?.phase||(p.status==="inactive"?"Inactive":"Operating");
+     return {name,phase,net,debt,cash:p.cash,score:p.life?.score??75,parent:p.life?.parent,
+       rating:phase==="Bankrupt"?"D":phase!=="Operating"?"Under review":net>=20000&&p.cash>=3000?"A":net>=5000&&p.cash>=1000?"B":"C"};
+   });
+ }
+ function reviewCompanies(state,market,controls){
+   const day=state.turn,profiles=state.profiles;
+   if(day%12||controls.halted||controls.paused||controls.suspended?.length)return;
+   const values=corporateReport(state,market);
+   for(const {name,net,debt} of values){
+     const p=profiles[name];if(p.status==="inactive"&&p.life?.phase!=="Bankrupt")continue;
+     const x=lifeOf(p);if(x.review>=day)continue;x.review=day;
+     const owned=workshops(state,name);
+     const sponsors=Object.keys(profiles).filter(k=>k!==name&&profiles[k].status!=="inactive"&&
+       (profiles[k].life?.phase||"Operating")==="Operating"&&profiles[k].cash>=8000+debt+Math.max(0,net))
+       .sort((a,b)=>profiles[b].cash-profiles[a].cash);
+     if(x.phase==="Bankrupt"){
+       if(day-x.since<72||!sponsors.length)continue;
+       const donor=profiles[sponsors[0]],amount=money(2000+debt);
+       donor.cash=money(donor.cash-amount);p.cash=money(p.cash+amount);
+       delete p.status;x.phase="Operating";x.stress=0;x.since=day;x.restarts++;
+       note(donor,day,"Rescue contribution to "+name+" ₥"+amount);
+       note(p,day,"Recapitalized by "+sponsors[0]+" ₥"+amount);
+       for(const [key,c] of owned){const id=industryRecipe(key);if(c.workers[id]?.arrears)fundedStaff(c,id,"pay",p,state);}
+       continue;
+     }
+     const distressed=net<=1000||p.cash<500+debt||owned.some(([k,c])=>c.workers[industryRecipe(k)]?.arrears);
+     x.stress=distressed?x.stress+1:0;x.score=Math.max(0,Math.min(100,x.score+(distressed?-12:1)));
+     if(!distressed&&x.phase==="Restructuring"){x.phase="Operating";x.since=day;note(p,day,"Returned to normal trading.");}
+     if(distressed&&x.phase==="Operating"){x.phase="Restructuring";x.since=day;note(p,day,"Liquidity review. Sales only until recovery.");}
+     for(const [key,c] of owned){
+       const id=industryRecipe(key),w=c.workers[id],b=c.business[id];if(!w||!b)continue;
+       const result=b.revenue-b.cost-b.tax-b.wages;
+       if(result<(c.lastResult??result))c.lossPeriods=(c.lossPeriods||0)+1;
+       else c.lossPeriods=0;
+       c.lastResult=result;
+       if((x.stress>=2||c.lossPeriods>=3)&&!b.windingDown){
+         if(c.policy)c.policy.dismissals+=w.count;
+         fundedFirm(c,id,p,state,"winddown");note(p,day,"Winding down "+id);
+       }
+       if(b.windingDown&&!w.arrears&&!w.accrued&&!w.count){
+         fundedFirm(c,id,p,state,"close");c.closedAt=day;note(p,day,"Closed "+id);
+       }
+     }
+     if(x.stress<3)continue;
+     if(net<=0||(!sponsors.length&&net<=1000)){
+       p.status="inactive";x.phase="Bankrupt";x.since=day;note(p,day,"Insolvent. Outstanding claims retained.");
+     }else if(sponsors.length&&Object.values(profiles).filter(a=>a.status!=="inactive").length>4){
+       const buyer=sponsors[0];
+       reorganize(profiles,market,net>500?"acquire":"merge",name,buyer,day,debt);
+       // The receiving company has changed its balance sheet during this review.
+       lifeOf(profiles[buyer]).review=day;
+     }
+   }
+ }
+ function reorganize(profiles,market,action,source,target,turn,debt=0){
   const a=Object.hasOwn(profiles,source)?profiles[source]:null,b=Object.hasOwn(profiles,target)?profiles[target]:null;if(!a||a.status==="inactive")throw Error("Institution unavailable.");
-  const value=money(a.cash+market.reduce((n,s)=>n+(a.holdings[s.code]||0)*s.price,0));
-  if(action==="bankrupt"){if(value>1000)throw Error("Bankruptcy requires equity at or below ₥1,000.");a.status="inactive";a.history.push("[Turn "+turn+"] Bankruptcy; residual assets frozen.");return;}
+  const value=Math.max(0,money(a.cash+market.reduce((n,s)=>n+(a.holdings[s.code]||0)*s.price,0)-debt));
+  if(action==="bankrupt"){if(value>1000)throw Error("Bankruptcy requires equity at or below ₥1,000.");a.status="inactive";Object.assign(lifeOf(a),{phase:"Bankrupt",since:turn});note(a,turn,"Bankrupt. Assets frozen pending recovery.");return;}
   if(!["merge","acquire"].includes(action)||!b||a===b||b.status==="inactive")throw Error("Choose two distinct active institutions.");
   if(action==="acquire"){if(b.cash<value)throw Error("Acquirer cannot fund purchase.");b.cash=money(b.cash-value);a.history.push("[Turn "+turn+"] Acquisition consideration "+value+" paid to exiting owners.");}
   b.cash=money(b.cash+a.cash);for(const [code,qty] of Object.entries(a.holdings))b.holdings[code]=(b.holdings[code]||0)+qty;
-  a.cash=0;a.holdings={};a.status="inactive";a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
+  a.cash=action==="acquire"?value:0;a.holdings={};a.status="inactive";Object.assign(lifeOf(a),{phase:action==="acquire"?"Acquired":"Merged",parent:target,since:turn});a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
  }
- return {consumerStep,validHouseholds,householdCash,laborAvailable,laborRegion,taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,physicalBaseCents,spotCents,validIndustry,industryStep,industryReport,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
+ return {reviewCompanies,corporateReport,validLife,consumerStep,validHouseholds,householdCash,laborAvailable,laborRegion,taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,physicalBaseCents,spotCents,validIndustry,industryStep,industryReport,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
 
