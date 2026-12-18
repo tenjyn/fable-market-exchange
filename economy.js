@@ -84,8 +84,9 @@ const FMXEconomy = (() => {
       if (Array.isArray(old?.history)) p.history = old.history.filter(e => typeof e === "string").slice(-50);
       if(Number.isSafeInteger(old?.lastIncomeTurn))p.lastIncomeTurn=old.lastIncomeTurn;
       if(old?.status==='inactive')p.status='inactive';
-      state.profiles[name] = p;
+      if(old?.life!==undefined)p.life=structuredClone(old.life);state.profiles[name] = p;
     }
+    if(commerce&&!commerce.validLife(state.profiles,state.turn,names))throw Error("Invalid corporate history.");
     return state;
   }
   function read(storage,securities) {
@@ -294,14 +295,17 @@ const FMXEconomy = (() => {
   }
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]},external=[]){
     supply(state,securities,external);const ledger=clearing(state);ensureIssuers(state,securities,external);if(state.issuers.settledThrough!==state.turn||!checkIssuers(state,securities,external))throw Error('Previous issuer close not settled.');state.turn++;resetDay(ledger,state.turn);
-    if(commerce&&state.commerce){commerce.step(state.commerce,securities,rng,false);commerce.consumerStep(state,securities,controls);commerce.industryStep(state,securities,controls);}
+    if(commerce&&state.commerce){commerce.step(state.commerce,securities,rng,false);commerce.consumerStep(state,securities,controls);commerce.industryStep(state,securities,controls);commerce.reviewCompanies(state,securities,controls);}
     const cfg=commerce?commerce.setting(state.commerce?.campaign?.mode):{vol:1,interval:6};
     const active=names.filter(n=>state.profiles[n].status!=='inactive');
     const candidates=active.slice(),trades=[],net={};
     const tradable=securities.filter(s=>active.length&&!controls.halted&&!controls.suspended.includes(s.code));
     for(let i=0;i<NPC_OPPORTUNITIES&&candidates.length&&tradable.length;i++){
       const name=candidates.splice(Math.min(candidates.length-1,Math.floor(rng()*candidates.length)),1)[0],p=state.profiles[name];
-      const book=supply(state,securities,external),eligible=tradable.filter(s=>tradeCapacity(state,s,'buy')>0||(p.holdings[s.code]||0)>0);if(!eligible.length){ledger.npcOpportunities++;continue;}const {target,action,qty:requested}=chooseOrder(name,p,eligible,rng,book);
+      const book=supply(state,securities,external),eligible=tradable.filter(s=>tradeCapacity(state,s,'buy')>0||(p.holdings[s.code]||0)>0);if(!eligible.length){ledger.npcOpportunities++;continue;}const sale=p.life?.phase==="Restructuring";
+      const asset=sale&&eligible.filter(s=>p.holdings[s.code]>0).sort((a,b)=>b.price*p.holdings[b.code]-a.price*p.holdings[a.code])[0];
+      if(sale&&!asset){ledger.npcOpportunities++;continue;}
+      const {target,action,qty:requested}=sale?{target:asset,action:"sell",qty:Math.min(20,p.holdings[asset.code])}:chooseOrder(name,p,eligible,rng,book);
       ledger.npcOpportunities++;const price=target.price,qty=exchangeTrade(state,p,target,action,requested,npcCapacity(p,target,book[target.code]),true);
       if(!qty)continue;
       trades.push({name,target:target.code,action,qty,price});net[target.code]=(net[target.code]||0)+(action==="buy"?qty:-qty);
