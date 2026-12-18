@@ -151,31 +151,104 @@ const FMXCommerce=(()=>{
  }
  function fundedStaff(c,id,action,a,state){if(action==='hire'&&c.business?.[id]?.windingDown)throw Error('Workshop is winding down.');ledger(state.issuers);const n=staff(c,id,action,a);if(n){inflow(state.issuers,"wages",cent(n));business(c,id).wages+=cent(n);}return n;}
  function fundedPayroll(c,a,turn,state){const n=payroll(c,a,turn,(id,paid)=>{business(c,id).wages+=cent(paid);});if(n)inflow(state.issuers,"wages",cent(n));return n;}
- // Institutional workshops use existing institution cash, never a newly minted balance.
- // Each recipe has one potential operator; each receives one staggered opportunity per six closes.
+ // Phase V.B: two potential operators compete for a funded recipe slot per six closes, plus a shortage-only slot.
+ // The original recipe keys and owners are retained for backward-compatible saves.
  const industrialOwners=Object.freeze({mill:"Selden Grain Trust",textile:"Moth Syndicate",metal:"Ironbrace Ventures",artificer:"Glimmer Consortium",construction:"Crestvale Estates",warehouse:"Bushai Maritime Credit"});
+ const industrialRivals=Object.freeze({mill:"Bushai Maritime Credit",textile:"Selden Grain Trust",metal:"Crestvale Estates",artificer:"Moth Syndicate",construction:"Ironbrace Ventures",warehouse:"Glimmer Consortium"});
+ const industryKeys=id=>[id,id+":rival"];
+ const industryRecipe=key=>key.split(":")[0];
+ const industryOwner=key=>key.endsWith(":rival")?industrialRivals[industryRecipe(key)]:industrialOwners[key];
+ const industrialFields=["reviews","skipped","lots","hires","dismissals","expansions"];
+ const industryPolicy=()=>({...zeroFields(industrialFields),streak:0,lastReview:-1,lastDecision:"Founded"});
+ const decisions=["Founded","Produced","Competing","Oversupply","Low margin","Inputs unavailable","Funding unavailable","Inactive","Wage arrears"];
+ function validPolicy(p,turn){return !!p&&nonnegative(p,industrialFields)&&p.skipped<=p.reviews&&Number.isSafeInteger(p.streak)&&Math.abs(p.streak)<=12&&Number.isSafeInteger(p.lastReview)&&p.lastReview>=-1&&p.lastReview<=turn&&decisions.includes(p.lastDecision);}
  function validIndustry(industry,turn=Number.MAX_SAFE_INTEGER){
-   return !!industry&&typeof industry==="object"&&!Array.isArray(industry)&&Object.entries(industry).every(([id,x])=>{
-     if(!Object.hasOwn(industrialOwners,id)||!x||!["relaxed","standard","hard"].includes(x.mode)||!Array.isArray(x.firms)||x.firms.length>1||x.firms.some(k=>k!==id)||!Number.isSafeInteger(x.lastProduction)||x.lastProduction< -1||x.lastProduction>turn||!Number.isSafeInteger(x.lastPayroll)||x.lastPayroll<0||x.lastPayroll>turn||!x.workers||!x.business||!validBusiness(x))return false;
+   return !!industry&&typeof industry==="object"&&!Array.isArray(industry)&&Object.entries(industry).every(([key,x])=>{
+     const id=industryRecipe(key);
+     if(!Object.hasOwn(industrialOwners,id)||!industryKeys(id).includes(key)||!x||!["relaxed","standard","hard"].includes(x.mode)||!Array.isArray(x.firms)||x.firms.length>1||x.firms.some(k=>k!==id)||!Number.isSafeInteger(x.lastProduction)||x.lastProduction< -1||x.lastProduction>turn||!Number.isSafeInteger(x.lastPayroll)||x.lastPayroll<0||x.lastPayroll>turn||!x.workers||!x.business||!validBusiness(x)||x.policy!==undefined&&!validPolicy(x.policy,turn))return false;
      if(Object.keys(x.business).some(k=>k!==id)||Object.keys(x.workers).length!==x.firms.length)return false;
      return x.firms.every(k=>{const w=x.workers[k];return !!x.business[k]&&w&&Number.isSafeInteger(w.count)&&w.count>=0&&w.count<=maxStaff&&[w.accrued,w.arrears].every(n=>Number.isFinite(n)&&n>=0&&n<=1e9);});
    });
  }
- function industryReport(state){return Object.entries(state.commerce.industry||{}).map(([id,c])=>({id,owner:industrialOwners[id],active:c.firms.includes(id),...c.business[id],staff:c.workers[id]?.count||0,arrears:c.workers[id]?.arrears||0}));}
+ function industryReport(state){
+   const rows=Object.entries(state.commerce.industry||{}).map(([key,c])=>{const id=industryRecipe(key),p=c.policy||industryPolicy();return {id,key,owner:industryOwner(key),active:c.firms.includes(id),...c.business[id],staff:c.workers[id]?.count||0,arrears:c.workers[id]?.arrears||0,...p};});
+   return rows.map(x=>{const lots=rows.filter(y=>y.id===x.id).reduce((n,y)=>n+y.lots,0);return {...x,share:lots?x.lots/lots:null};});
+ }
  function industryStep(state,market,controls={}){
    const industry=state.commerce.industry||(state.commerce.industry={}),turn=state.turn,mode=state.commerce.campaign.mode;
    if(!validIndustry(industry,turn))throw Error("Invalid institutional workshop ledger.");
-   for(const [id,c] of Object.entries(industry)){const a=state.profiles[industrialOwners[id]];if(!a)continue;c.mode=mode;fundedPayroll(c,a,turn,state);}
+   for(const [key,c] of Object.entries(industry)){const a=state.profiles[industryOwner(key)];if(!a)continue;c.mode=mode;fundedPayroll(c,a,turn,state);}
    if(controls.halted||controls.paused)return;
-   const r=recipes[(turn-1)%recipes.length],a=state.profiles[industrialOwners[r.id]],g=state.commerce.goods;
-   if(!a||a.status==="inactive"||a.cash<1000||[r.output,...Object.keys(r.inputs)].some(code=>controls.suspended?.includes(code)||!g[code]||!market.some(s=>s.code===code&&s.activeListing!==false)))return;
-   let c=industry[r.id];if(!c)c={mode,firms:[],workers:{},business:{},lastPayroll:turn,lastProduction:-1};
-   const q=fundedEstimate(c,r.id,market,state);
-   // Only buy into demonstrated shortages, preserve ordinary input stock and reserve capital.
-   if(g[r.output].inventory>90||q.net<2||!q.funded||Object.entries(r.inputs).some(([code,n])=>g[code].inventory<50+n*q.level))return;
-   if(!c.firms.includes(r.id)){if(a.cash<1000+q.setup+q.cost)return;fundedFirm(c,r.id,a,state,"found");industry[r.id]=c;}
-   if(c.business[r.id].windingDown||c.workers[r.id]?.arrears||a.cash<1000+q.cost)return;
-   fundedOperate(c,r.id,a,state,market);
+   industryRecipeStep(state,market,controls,recipes[(turn-1)%recipes.length],industry,turn,mode);
+   const extra=recipes[(turn+2)%recipes.length];
+   // A mature industry can bid for a second, staggered slot only during material shortages.
+   if((industry[extra.id]?.business[extra.id]?.batches||0)>=6&&state.commerce.goods[extra.output]?.inventory<=85)industryRecipeStep(state,market,controls,extra,industry,turn,mode);
+ }
+ function industryRecipeStep(state,market,controls,r,industry,turn,mode){
+   const id=r.id,g=state.commerce.goods,keys=industryKeys(id);
+   if([r.output,...Object.keys(r.inputs)].some(code=>controls.suspended?.includes(code)||!g[code]||!market.some(s=>s.code===code&&s.activeListing!==false)))return;
+   if(keys.some(key=>industry[key]?.policy?.lastReview===turn||industry[key]?.lastProduction===turn))return;
+   const quoted=(c,level,staff)=>fundedEstimate({...c,business:{[id]:{level}},workers:{[id]:{count:staff}}},id,market,state);
+   // Price labor against the observed time between batches. Nine days is the
+   // minimum conservative planning horizon even when a shortage creates an extra slot.
+   const wageDays=c=>Math.max(9,Math.min(24,c.lastProduction<0?12:turn-c.lastProduction));
+   const margin=(q,c)=>q.profit-wageDays(c)*q.dailyWages;
+   const reason=(a,c,q)=>{
+     if(!a||a.status==="inactive"||c.business[id]?.windingDown)return "Inactive";
+     if(c.workers[id]?.arrears)return "Wage arrears";
+     if(g[r.output].inventory>90||g[r.output].inventory+q.lots>10000)return "Oversupply";
+     if(Object.entries(r.inputs).some(([code,n])=>g[code].inventory<50+n*q.level))return "Inputs unavailable";
+     if(a.cash<1000+q.cost||!q.funded)return "Funding unavailable";
+     if(margin(q,c)<2)return "Low margin";
+     return null;
+   };
+   const candidates=[];
+   for(const key of keys){
+     const a=state.profiles[industryOwner(key)];if(!a)continue;
+     let c=industry[key];
+     if(!c||!c.firms.includes(id)){
+       if(key!==id&&((industry[id]?.business[id]?.batches||0)<6||g[r.output].inventory>88))continue;
+       if(c)continue; // Corporate reopening is deferred to the lifecycle phase.
+       c={mode,firms:[],workers:{},business:{},lastPayroll:turn,lastProduction:-1};
+       const q=fundedEstimate(c,id,market,state);
+       if(!reason(a,c,q)&&a.cash>=1000+q.setup+q.cost)candidates.push({key,c,a,q,found:true});
+       continue;
+     }
+     const p=c.policy||(c.policy=industryPolicy()),b=c.business[id],w=c.workers[id];
+     let q=fundedEstimate(c,id,market,state),why=reason(a,c,q);
+     p.reviews++;p.lastReview=turn;p.streak=why?Math.max(-12,Math.min(0,p.streak)-1):Math.min(12,Math.max(0,p.streak)+1);
+     // Retrench staff after three adverse reviews; accrued/overdue wages remain payable.
+     if(w.count&&(p.streak<=-3||why==="Inactive"||why==="Wage arrears")){
+       const n=Math.min(2,w.count);for(let i=0;i<n;i++)fundedStaff(c,id,"dismiss",a,state);p.dismissals+=n;p.streak=0;q=fundedEstimate(c,id,market,state);why=reason(a,c,q);
+     }
+     if(why){p.skipped++;p.lastDecision=why;continue;}
+     candidates.push({key,c,a,q,found:false});
+   }
+   // Longest-waiting viable producer wins the shared slot; an entrant must fund its own setup.
+   // No extra production slot is created, and incumbent/rival ties are stable.
+   candidates.sort((a,b)=>a.c.lastProduction-b.c.lastProduction||keys.indexOf(a.key)-keys.indexOf(b.key));
+   const winner=candidates.shift();
+   for(const x of candidates)if(!x.found){x.c.policy.skipped++;x.c.policy.lastDecision="Competing";}
+   if(!winner)return;
+   const {key,c,a}=winner;
+   let q=winner.q;
+   if(winner.found){fundedFirm(c,id,a,state,"found");industry[key]=c;c.policy=industryPolicy();c.policy.reviews=1;c.policy.lastReview=turn;c.policy.streak=1;}
+   else {
+     const p=c.policy,b=c.business[id],w=c.workers[id],base=margin(q,c);
+     // Reinvest only after sustained viable demand and demonstrated production, at most
+     // one capital decision per winning review. Test the actual marginal quote before paying.
+     if(p.streak>=4&&b.batches>=4&&g[r.output].inventory<=88){
+       const expand=b.level<3?quoted(c,b.level+1,w.count):null,setup=money(r.cost*setting(mode).fee*b.level);
+       const hire=w.count+2<=maxStaff?quoted(c,b.level,w.count+2):null;
+       const canGrow=(v,cost)=>v&&margin(v,c)-base>=2&&cost/(margin(v,c)-base)<=36&&a.cash>=1000+cost+v.cost+wageDays(c)*v.dailyWages&&g[r.output].inventory+v.lots<=100&&!reason(a,c,v);
+       const expansion=canGrow(expand,setup),recruitment=canGrow(hire,20);
+       // Prefer the faster-payback investment instead of automatically purchasing fixed capacity.
+       if(recruitment&&(!expansion||20/(margin(hire,c)-base)<setup/(margin(expand,c)-base))){for(let i=0;i<2;i++)fundedStaff(c,id,"hire",a,state);p.hires+=2;p.streak=0;}
+       else if(expansion){fundedFirm(c,id,a,state,"expand");p.expansions++;p.streak=0;}
+       q=fundedEstimate(c,id,market,state);
+     }
+   }
+   const result=fundedOperate(c,id,a,state,market);c.policy.lots+=result.lots;c.policy.lastDecision="Produced";
  }
  function fundedLoan(a,amount,turn,state,action){const issuer=state.issuers;ledger(issuer);if(action==="borrow"){if(!Number.isSafeInteger(amount)||amount<1||a.bank.debt+amount>1000)throw Error("Loan must be whole Marks, within the ₥1,000 credit limit.");if(cent(amount)>Math.max(0,issuer.pool-2500000))throw Error("Commercial lender lacks liquidity.");borrow(a,amount,turn);outflow(issuer,"loans",cent(amount));}else if(action==="repay"){repay(a,amount);inflow(issuer,"repayments",cent(amount));}else throw Error("Invalid bank action.");}
  function merchantQuote(state,market,id){
