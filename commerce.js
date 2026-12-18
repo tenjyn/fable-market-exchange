@@ -112,7 +112,7 @@ const FMXCommerce=(()=>{
  // Phase V: physical goods have independent opening benchmarks, not financial face values.
  // Calibrated in cents per lot against standard recipe inputs, freight, tariff and fees.
  // Finished goods retain exposure to financial sentiment but are less volatile than shares.
- const manufacturedBenchmarks=Object.freeze({CWM:975,CWT:1000,QLT:1300,QIA:1800,HWT:1650,CWC:1300});
+ const manufacturedBenchmarks=Object.freeze({CWM:940,CWT:1000,QLT:1300,QIA:1800,HWT:1650,CWC:1300});
  function physicalBaseCents(s){
    const benchmark=manufacturedBenchmarks[s.code];
    const opening=benchmark||Math.round((s.basePrice||s.price)*5),relative=s.price/(s.basePrice||s.price);
@@ -189,12 +189,12 @@ const FMXCommerce=(()=>{
    for(let j=0;j<regions.length;j++){
      const i=(day+j)%regions.length,x=h.regions[regions[i]],weight=populations[i];
      if(day%12===0)x.recruits=Math.min(capacity(i),x.recruits+1+(x.cash>=1500?1:0));
-     const income=Math.min(Math.max(0,v.pool-2500000),Math.max(0,weight*1600-x.cash),weight*115);
+     const income=Math.min(Math.max(0,v.pool-2500000),Math.max(0,weight*1600-x.cash),weight*135);
      x.income+=income;x.cash+=income;v.pool-=income;
      // Each region shops every third day. Rotate all six goods across shopping days.
      if((day+i)%3)continue;
      const code=recipes[(Math.floor(day/3)+i)%recipes.length].output;
-     if(code==="CWM"&&Math.floor(day/18)%2)continue;
+     if(code==="CWM"&&Math.floor(day/18)%3)continue;
      const item=market.find(s=>s.code===code&&s.activeListing!==false),g=goods[code];
      if(!item||!g||controls.suspended?.includes(code))continue;
      const price=spotCents(item,g.inventory);
@@ -456,4 +456,5 @@ const FMXCommerce=(()=>{
  }
  return {reviewCompanies,corporateReport,validLife,consumerStep,validHouseholds,householdCash,laborAvailable,laborRegion,taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,physicalBaseCents,spotCents,validIndustry,industryStep,industryReport,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
+
 
