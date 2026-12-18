@@ -193,7 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if(type==="buy"&&!isActiveListing(selected.code)){status.textContent="Legacy security: existing holdings may be sold only.";return;}
       const migrated=FMXEconomy.ensureSupply(currentEconomy,securities,[portfolio]);if(type==="buy"&&qty>FMXEconomy.supply(currentEconomy,securities,[portfolio])[selected.code].available){status.textContent="Insufficient exchange stock.";return;}
       if(FMXRules.blocked(control(),selected.code)){status.textContent='Trading suspended.';return;}
-      const execution=FMXRules.executionPrice(selected,type),total = FMXRules.money(qty*execution);
+      const execution=FMXEconomy.quote(currentEconomy,selected,type),total = FMXRules.money(qty*execution);
       if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
       FMXEconomy.ensureIssuers(currentEconomy,securities,[portfolio]);if(qty>FMXEconomy.tradeCapacity(currentEconomy,selected,type)){status.textContent='Exchange or issuer reserves cannot fund this order.';return;}
       const key = selected.code;
@@ -326,10 +326,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const qty = Number(tradeQtyInput.value);
       const valid = Number.isSafeInteger(qty) && qty > 0;
       const owned = portfolio[selected.code]?.units || 0;
-      const total = valid ? FMXRules.money(qty*FMXRules.executionPrice(selected,'buy')) : 0, proceeds=valid?FMXRules.money(qty*FMXRules.executionPrice(selected,'sell')):0;
+      const total = valid ? FMXRules.money(qty*FMXEconomy.quote(economy,selected,'buy')) : 0, proceeds=valid?FMXRules.money(qty*FMXEconomy.quote(economy,selected,'sell')):0;
       const cost = document.getElementById("orderEstimate");
       const supply=stock()[selected.code];document.getElementById("securityStock").textContent=supply?supply.available.toLocaleString()+" of "+supply.issued.toLocaleString()+" issued units available"+(supply.available===0?" — sold out":""):"Legacy position — sell only";
-      cost.textContent = valid ? "Buy: "+formatMarks(total)+" · Sell: "+formatMarks(proceeds)+" (including spread and fee) · Owned: "+owned+(supply&&qty>supply.available?" · Buy quantity exceeds available stock":"") : "Enter a positive whole quantity.";
+      cost.textContent = valid ? "Buy: "+formatMarks(total)+" · Sell: "+formatMarks(proceeds)+" (including spread and fee)"+(FMXRules.terms(selected).term?" · Accrued coupon per unit "+formatMarks(FMXEconomy.accrued(economy,selected)):"")+" · Owned: "+owned+(supply&&qty>supply.available?" · Buy quantity exceeds available stock":"") : "Enter a positive whole quantity.";
       document.getElementById("buyButton").disabled = !isActiveListing(selected.code) || FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks || qty>(supply?.available??0);
       const state=FMXEconomy.read(FMXSaveTxn.storage,securities);FMXEconomy.ensureIssuers(state,securities,[portfolio]);document.getElementById('buyButton').disabled ||= qty>FMXEconomy.tradeCapacity(state,selected,'buy');document.getElementById('sellButton').disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned || qty>FMXEconomy.tradeCapacity(state,selected,'sell');if(valid&&qty>FMXEconomy.tradeCapacity(state,selected,'buy')&&supply)cost.textContent+=' · Issuer/exchange funding limit';
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
@@ -360,3 +360,4 @@ document.addEventListener("DOMContentLoaded", () => {
     if (status) status.textContent = "Unable to start the exchange. Check browser storage and reload.";
   }
 });
+
