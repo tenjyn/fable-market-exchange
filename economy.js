@@ -177,7 +177,7 @@ const FMXEconomy = (() => {
       if(x.kind==="bond"&&x.dividends)return false;
       revenue+=x.revenue;expense+=x.expense;
     }
-    if(v.regional!==undefined&&!commerce.validRegional(v.regional)||v.enterprise!==undefined&&!commerce.validEnterprise(v.enterprise))return false;const regional=commerce.regionalTotals(v.regional),enterprise=v.enterprise;return Number.isSafeInteger(revenue)&&Number.isSafeInteger(expense)&&v.pool===v.openingPool+v.exchangeReceipts+v.npcExpenses-revenue+expense-(regional?.gross||0)+(regional?.issuer||0)+(regional?.recycled||0)+(enterprise?.poolIn||0)-(enterprise?.poolOut||0)+(enterprise?.publicSpent||0);
+    if(!commerce.validHouseholds(v)||v.regional!==undefined&&!commerce.validRegional(v.regional)||v.enterprise!==undefined&&!commerce.validEnterprise(v.enterprise))return false;const regional=commerce.regionalTotals(v.regional),enterprise=v.enterprise;return Number.isSafeInteger(revenue)&&Number.isSafeInteger(expense)&&v.pool===v.openingPool+v.exchangeReceipts+v.npcExpenses-revenue+expense-(regional?.gross||0)+(regional?.issuer||0)+(regional?.recycled||0)+(enterprise?.poolIn||0)-(enterprise?.poolOut||0)+(enterprise?.publicSpent||0)-commerce.householdCash(v);
   }
   function ensureIssuers(state,market,external=[]){
     if(state.issuers!==undefined){if(!validIssuers(state.issuers))throw Error("Invalid issuer ledger. Preserve your save and inspect accounting.");return false;}
@@ -196,7 +196,7 @@ const FMXEconomy = (() => {
     }
     return Object.keys(v.rows).every(code=>market.some(s=>s.code===code&&rules.terms(s).rate));
   }
-  function issuerTotals(state){const v=state.issuers;if(!v)return null;const rows=Object.values(v.rows),sum=k=>rows.reduce((n,x)=>n+x[k],0);return {opening:v.openingPool+sum("openingCash")+sum("openingPrincipal")+sum("openingCoupon"),pool:v.pool,exchangeReceipts:v.exchangeReceipts,npcExpenses:v.npcExpenses,reinvested:rows.reduce((n,x)=>n+(x.reinvested||0),0),revenue:sum("revenue"),operating:sum("cash"),principal:sum("principal"),couponReserve:sum("coupon"),dividends:sum("dividends"),coupons:sum("coupons"),redemptions:sum("redemptions"),regional:commerce.regionalTotals(v.regional),enterprise:commerce.enterpriseTotals(v.enterprise),cash:v.pool+sum("cash")+sum("principal")+sum("coupon")+(commerce.regionalTotals(v.regional)?.cash||0)+(commerce.enterpriseTotals(v.enterprise)?.cash||0)};}
+  function issuerTotals(state){const v=state.issuers;if(!v)return null;const rows=Object.values(v.rows),sum=k=>rows.reduce((n,x)=>n+x[k],0);return {opening:v.openingPool+sum("openingCash")+sum("openingPrincipal")+sum("openingCoupon"),pool:v.pool,exchangeReceipts:v.exchangeReceipts,npcExpenses:v.npcExpenses,reinvested:rows.reduce((n,x)=>n+(x.reinvested||0),0),revenue:sum("revenue"),operating:sum("cash"),principal:sum("principal"),couponReserve:sum("coupon"),dividends:sum("dividends"),coupons:sum("coupons"),redemptions:sum("redemptions"),regional:commerce.regionalTotals(v.regional),enterprise:commerce.enterpriseTotals(v.enterprise),cash:commerce.householdCash(v)+v.pool+sum("cash")+sum("principal")+sum("coupon")+(commerce.regionalTotals(v.regional)?.cash||0)+(commerce.enterpriseTotals(v.enterprise)?.cash||0)};}
   function tradeCapacity(state,s,action){
     const l=clearing(state),x=state.issuers?.rows[s.code],price=cents(rules.executionPrice(s,action));
     if(rules.terms(s).term&&!x)throw Error("Bond issuer reserves have not been initialized.");
@@ -294,7 +294,7 @@ const FMXEconomy = (() => {
   }
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]},external=[]){
     supply(state,securities,external);const ledger=clearing(state);ensureIssuers(state,securities,external);if(state.issuers.settledThrough!==state.turn||!checkIssuers(state,securities,external))throw Error('Previous issuer close not settled.');state.turn++;resetDay(ledger,state.turn);
-    if(commerce&&state.commerce){commerce.step(state.commerce,securities,rng,false);commerce.industryStep(state,securities,controls);}
+    if(commerce&&state.commerce){commerce.step(state.commerce,securities,rng,false);commerce.consumerStep(state,securities,controls);commerce.industryStep(state,securities,controls);}
     const cfg=commerce?commerce.setting(state.commerce?.campaign?.mode):{vol:1,interval:6};
     const active=names.filter(n=>state.profiles[n].status!=='inactive');
     const candidates=active.slice(),trades=[],net={};
@@ -331,3 +331,4 @@ const FMXEconomy = (() => {
   return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits,clearing,ensureClearing,validClearing,recordTrade,exchangeTrade,ensureIssuers,checkIssuers,validIssuers,issuerTotals,tradeCapacity,settleAll,NPC_OPPORTUNITIES};
 })();
 if (typeof module !== "undefined") module.exports = FMXEconomy;
+
