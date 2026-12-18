@@ -16,6 +16,10 @@ const FMXSaves=(()=>{
     if(!plain(e.issueCaps)||Object.entries(e.issueCaps).some(([code,n])=>!codes.includes(code)||!Object.hasOwn(limits,code)||!Number.isSafeInteger(n)||n<limits[code]))throw Error("Invalid issuance limits.");
     for(const [code,cap] of Object.entries(e.issueCaps)){const held=(p?.portfolio?.[code]?.units||0)+Object.values(e.profiles).reduce((n,profile)=>n+(Number.isSafeInteger(profile?.holdings?.[code])&&profile.holdings[code]>0?profile.holdings[code]:0),0);if(!Number.isSafeInteger(held)||held>cap)throw Error("Invalid issuance: outstanding holdings exceed fixed issue.");}
   }
+  if(e&&Object.values(e.profiles).some(p=>p?.life!==undefined)){
+    const com=typeof module!=="undefined"?require("./commerce.js"):FMXCommerce,econ=typeof module!=="undefined"?require("./economy.js"):FMXEconomy;
+    if(!com.validLife(e.profiles,e.turn,econ.names))throw Error("Invalid corporate history.");
+  }
   if(e?.clearing!==undefined){const econ=typeof module!=='undefined'?require('./economy.js'):FMXEconomy;if(!econ.validClearing(e.clearing)||e.clearing.day>e.turn)throw Error('Invalid exchange clearing ledger.');}
   if(e?.issuers!==undefined){const econ=typeof module!=='undefined'?require('./economy.js'):FMXEconomy,lib=typeof module!=='undefined'?require('./securities.js'):{SECURITIES};const market=lib.SECURITIES.filter(s=>codes.includes(s.code)).map(s=>({...s,basePrice:s.price}));if(!econ.validIssuers(e.issuers)||e.issuers.settledThrough!==e.turn||!econ.checkIssuers(e,market,[p?.portfolio||{}]))throw Error('Invalid issuer reserves.');}
   const campaign=e?.commerce?.campaign;if(campaign){const allowed=["relaxed","standard","hard"],firms=["mill","textile","metal","artificer","construction","warehouse"];if(!plain(campaign)||!allowed.includes(campaign.mode)||!Array.isArray(campaign.firms)||new Set(campaign.firms).size!==campaign.firms.length||!campaign.firms.every(x=>firms.includes(x))||!Number.isSafeInteger(campaign.lastProduction)||campaign.lastProduction< -1||campaign.lastProduction>e.turn||!Number.isSafeInteger(campaign.lastBankTurn)||campaign.lastBankTurn<0||campaign.lastBankTurn>e.turn||!plain(campaign.accounts)||Object.keys(campaign.accounts).length!==3||!["frog","oswald","tlbn"].every(k=>plain(campaign.accounts[k])&&["cash","debt","deposit"].every(f=>Number.isFinite(campaign.accounts[k][f])&&campaign.accounts[k][f]>=0&&campaign.accounts[k][f]<=1e9)))throw Error("Invalid merchant campaign.");}
@@ -31,3 +35,4 @@ const FMXSaves=(()=>{
  function replace(storage,data){const backup=Object.fromEntries(keys.map(k=>[k,storage.getItem(k)]));try{for(const k of keys){if(Object.hasOwn(data,k))storage.setItem(k,JSON.stringify(data[k]));else storage.removeItem(k);}storage.removeItem('fmxDailyJournalV1');}catch(e){for(const k of keys){try{if(backup[k]===null)storage.removeItem(k);else storage.setItem(k,backup[k]);}catch{}}throw e;}}
  return {keys,exportSave,validate,replace};
 })();if(typeof module!=="undefined")module.exports=FMXSaves;
+
