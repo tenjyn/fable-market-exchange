@@ -3,7 +3,10 @@ const FMXRules=(()=>{
  const key="fmxEmergencyV1", money=n=>Math.round(n*100)/100, clamp=n=>Math.max(25,Math.min(250,n));
  const bonds=new Set(["OBL","BRK","IRN","CWP","HWT","SDF","QLB","QIB","FGC","SLB","LWS","HWC"]);
  const shares=new Set(["CWT","HWS","BRG","QLT","QIA","EGS","SLP","SLM","LWM","SRL"]);
- function terms(s){return bonds.has(s.code)?{kind:"bond",rate:.012,interval:12,term:120}:shares.has(s.code)?{kind:"share",rate:.008,interval:12,term:0}:{kind:"contract",rate:0,interval:0,term:0};}
+ function bondRate(s,issuer){const base=["OBL","FGC"].includes(s.code)? .004 : ["BRK","HWT","HWC"].includes(s.code)? .005 : .006;return Math.max(.0035,Math.min(.007,base+(issuer?(issuer.cash<issuer.openingCash*.75? .001 : issuer.cash>issuer.openingCash*1.5? -.0005 : 0):0)));}
+ function executionPrice(s,action){const halfSpread=Math.min(.0035,.0005+(s.volatility||0)*.04+Math.abs((s.demand||100)-(s.supply||100))*.000005),friction=halfSpread+.001;return action==="buy"?Math.max(.01,Math.ceil(s.price*(1+friction)*100-1e-8)/100):Math.max(.01,Math.floor(s.price*(1-friction)*100+1e-8)/100);}
+ function bondClose(s,turn){if(!bonds.has(s.code))return s.price;const face=s.basePrice||s.price,remaining=(120-turn%120)%120,band=.10*remaining/120;return money(Math.max(face*(1-band),Math.min(face*(1+band),s.price)));}
+ function terms(s){return bonds.has(s.code)?{kind:"bond",rate:bondRate(s),interval:12,term:120}:shares.has(s.code)?{kind:"share",rate:.008,interval:12,term:0}:{kind:"contract",rate:0,interval:0,term:0};}
  function restore(s,saved){s.supply=Number.isFinite(saved?.supply)?clamp(saved.supply):100;s.demand=Number.isFinite(saved?.demand)?clamp(saved.demand):100;return s;}
  function pressure(s,qty,action){s.demand=clamp((s.demand||100)+(action==="buy"?1:-1)*qty*.35);}
  function fundamentals(s,rng){s.supply=clamp(100+((s.supply||100)-100)*.94+(rng()-.5)*4);s.demand=clamp(100+((s.demand||100)-100)*.94+(rng()-.5)*4);return Math.max(-.008,Math.min(.008,(s.demand-s.supply)/5000));}
@@ -29,6 +32,6 @@ const FMXRules=(()=>{
   }return records;
  }
  function roll(market,turn){for(const s of market)if(terms(s).term&&turn>0&&turn%terms(s).term===0)s.price=s.basePrice||s.price;}
- return {key,money,terms,restore,pressure,fundamentals,dailyShock,stabilize,observedVolatility,safety,read,blocked,setControl,settle,roll};
+ return {key,money,bondRate,executionPrice,bondClose,terms,restore,pressure,fundamentals,dailyShock,stabilize,observedVolatility,safety,read,blocked,setControl,settle,roll};
 })();
 if(typeof module!=="undefined")module.exports=FMXRules;
