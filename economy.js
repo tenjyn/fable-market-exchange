@@ -198,8 +198,15 @@ const FMXEconomy = (() => {
     return Object.keys(v.rows).every(code=>market.some(s=>s.code===code&&rules.terms(s).rate));
   }
   function issuerTotals(state){const v=state.issuers;if(!v)return null;const rows=Object.values(v.rows),sum=k=>rows.reduce((n,x)=>n+x[k],0);return {opening:v.openingPool+sum("openingCash")+sum("openingPrincipal")+sum("openingCoupon"),pool:v.pool,exchangeReceipts:v.exchangeReceipts,npcExpenses:v.npcExpenses,reinvested:rows.reduce((n,x)=>n+(x.reinvested||0),0),revenue:sum("revenue"),operating:sum("cash"),principal:sum("principal"),couponReserve:sum("coupon"),dividends:sum("dividends"),coupons:sum("coupons"),redemptions:sum("redemptions"),regional:commerce.regionalTotals(v.regional),enterprise:commerce.enterpriseTotals(v.enterprise),cash:commerce.householdCash(v)+v.pool+sum("cash")+sum("principal")+sum("coupon")+(commerce.regionalTotals(v.regional)?.cash||0)+(commerce.enterpriseTotals(v.enterprise)?.cash||0)};}
+  // Orders clear before the next coupon settlement. Keep accrual out of spread revenue.
+  function accrued(state,s){
+    const t=rules.terms(s);if(!t.term)return 0;
+    const v=state.issuers,unit=v?.rows[s.code]?.couponPerUnitCents??cents(rules.money((s.basePrice||s.price)*t.rate));
+    return Math.round(unit*((v?.settledThrough??state.turn)%t.interval)/t.interval)/100;
+  }
+  function quote(state,s,side){return rules.money(rules.executionPrice(s,side)+accrued(state,s));}
   function tradeCapacity(state,s,action){
-    const l=clearing(state),x=state.issuers?.rows[s.code],price=cents(rules.executionPrice(s,action));
+    const l=clearing(state),x=state.issuers?.rows[s.code],price=cents(quote(state,s,action));
     if(rules.terms(s).term&&!x)throw Error("Bond issuer reserves have not been initialized.");
     if(x?.kind==="bond"){const face=x.faceCents,coupon=x.couponPerUnitCents*periodsLeft(state.issuers.settledThrough),gap=action==="buy"?face-price:price-face,liquidity=gap>0?Math.floor(l.reserveCents/gap):Infinity;
       return action==="buy"?Math.min(liquidity,Math.floor(x.cash/coupon)):Math.min(liquidity,Math.floor(x.principal/face),Math.floor(x.coupon/coupon));}
@@ -207,7 +214,7 @@ const FMXEconomy = (() => {
   }
   function recordTrade(state,security,action,qty,npc=false){
     if(!Number.isSafeInteger(qty)||qty<1||!["buy","sell"].includes(action)||qty>tradeCapacity(state,security,action))throw Error("Exchange or issuer reserves cannot fund this order.");
-    const l=clearing(state),n=cents(rules.executionPrice(security,action)*qty),x=state.issuers?.rows[security.code];resetDay(l,state.turn);l.frictionCents=(l.frictionCents||0)+Math.abs(n-cents(security.price*qty));
+    const l=clearing(state),n=cents(quote(state,security,action)*qty),x=state.issuers?.rows[security.code];resetDay(l,state.turn);l.frictionCents=(l.frictionCents||0)+Math.abs(n-cents((security.price+accrued(state,security))*qty));
     if(action==="buy"){l.buyCents+=n;l.reserveCents+=n;}else{l.sellCents+=n;l.reserveCents-=n;}
     if(x?.kind==="bond"){
       const principal=x.faceCents*qty,coupon=x.couponPerUnitCents*periodsLeft(state.issuers.settledThrough)*qty;
@@ -218,16 +225,18 @@ const FMXEconomy = (() => {
     if(!validClearing(l)||state.issuers&&!validIssuers(state.issuers))throw Error("Exchange or issuer clearing invariant failed.");
   }
   function exchangeTrade(state,profile,security,action,requested,available=Infinity,npc=false){
-    const limit=tradeCapacity(state,security,action),qty=trade(profile,{...security,price:rules.executionPrice(security,action)},action,Math.min(requested,limit),available);
+    const limit=tradeCapacity(state,security,action),qty=trade(profile,{...security,price:quote(state,security,action)},action,Math.min(requested,limit),available);
     if(qty)recordTrade(state,security,action,qty,npc);return qty;
   }
-  function circulate(state,turn){
+  function circulate(state,turn,market){
     // Surplus redistribution is an explicit exchange expense/transfer, not a new mint.
     // Preserve half the opening reserve as a redistribution floor; ordinary orders may still draw below it.
     const l=clearing(state),v=state.issuers,excess=Math.max(0,l.reserveCents-25000000),need=Math.max(0,Math.floor(COMMERCIAL_OPENING*.25)-v.pool),transfer=Math.min(need,25000,Math.floor(excess*.01));
     l.reserveCents-=transfer;l.commercialTransferCents=(l.commercialTransferCents||0)+transfer;v.exchangeReceipts+=transfer;v.pool+=transfer;
     // Previously proposed institutional operating costs: 5–15 Marks every 12 days.
-    if(turn%12===0)for(const [name,p] of Object.entries(state.profiles)){if(p.status==='inactive')continue;const due=(5+Math.round((strategies[name].maxOrder-5)*10/13))*100,n=Math.min(cents(p.cash),due);p.cash=money(p.cash-n/100);v.npcExpenses+=n;v.pool+=n;}
+    // Periodic custody (0.22% of positions) and added administration (0.18% of
+    // equity above five opening stakes) fund commercial activity from actual cash.
+    if(turn%12===0)for(const [name,p] of Object.entries(state.profiles)){if(p.status==='inactive')continue;const due=(5+Math.round((strategies[name].maxOrder-5)*10/13))*100+Math.round(Math.max(0,equity(p,market)-p.cash)*.22+Math.max(0,equity(p,market)-openingCash*5)*.18),n=Math.min(cents(p.cash),due);p.cash=money(p.cash-n/100);v.npcExpenses+=n;v.pool+=n;}
     if(!validClearing(l)||!validIssuers(v))throw Error('Commercial circulation invariant failed.');
   }
   function operateIssuers(state,market){
@@ -247,7 +256,7 @@ const FMXEconomy = (() => {
     ensureIssuers(state,market,external);const v=state.issuers,records=Object.fromEntries(accounts.map(x=>[x.id,[]]));
     if(turn===v.settledThrough)return records;
     if(turn!==v.settledThrough+1||turn!==state.turn||!checkIssuers(state,market,external))throw Error("Issuer settlement requires exactly one reconciled daily close.");
-    circulate(state,turn);commerce.recycleEnterprise(v,turn);commerce.paidShipments(state.commerce,market,v,turn);operateIssuers(state,market);
+    circulate(state,turn,market);commerce.recycleEnterprise(v,turn);commerce.paidShipments(state.commerce,market,v,turn);operateIssuers(state,market);
     for(const s of market){const x=v.rows[s.code],t=rules.terms(s);if(!x||turn%t.interval!==0)continue;const held=outstanding(state,s.code,external);if(!held){if(t.term&&turn%t.term===0)x.couponPerUnitCents=Math.max(1,Math.round(x.faceCents*rules.bondRate(s,x)));continue;}
       const pay=(entry,type,n)=>{if(!n)return;entry.account.cash=money(entry.account.cash+n/100);records[entry.id].push({code:s.code,type,amount:n/100});};
       if(x.kind==="share"){
@@ -267,7 +276,7 @@ const FMXEconomy = (() => {
     for (const s of affected) s.price = Math.max(1,money(s.price*event.factor));
     return affected.map(s=>s.code);
   }
-  function chooseOrder(name,p,securities,rng=Math.random,book={}){
+  function chooseOrder(name,p,securities,rng=Math.random,book={},state=null){
     const st=strategies[name];
     const change=s=>{const h=s.history||[];return h.length>1?s.price/h[Math.max(0,h.length-6)]-1:0;};
     const weight=s=>{
@@ -278,7 +287,7 @@ const FMXEconomy = (() => {
       return w;
     };
     const wealth=equity(p,securities),reserve=Math.max(openingCash*st.reserve,wealth*st.reserve);
-    const cap=st.style==='momentum'? .30 : st.style==='defensive'? .18 : .25, buyLimit=s=>Math.max(0,Math.min(npcCapacity(p,s,book[s.code]),Math.floor(Math.max(0,p.cash-reserve)/rules.executionPrice(s,'buy')),Math.floor(wealth*cap/s.price)-(p.holdings[s.code]||0)));const buyable=securities.filter(s=>s.activeListing!==false&&buyLimit(s)>0);
+    const cap=st.style==='momentum'? .30 : st.style==='defensive'? .18 : .25, buyLimit=s=>Math.max(0,Math.min(npcCapacity(p,s,book[s.code]),Math.floor(Math.max(0,p.cash-reserve)/(state?quote(state,s,'buy'):rules.executionPrice(s,'buy'))),Math.floor(wealth*cap/s.price)-(p.holdings[s.code]||0)));const buyable=securities.filter(s=>s.activeListing!==false&&buyLimit(s)>0);
     const owned=securities.filter(s=>(p.holdings[s.code]||0)>0);
     const exposure=wealth>0?Math.max(0,1-p.cash/wealth):0,targetExposure=1-st.reserve;
     const sellChance=Math.max(.12,Math.min(.85,(st.style==="momentum"?.25:st.style==="contrarian"?.45:.35)+(exposure-targetExposure)*.6));
@@ -289,8 +298,8 @@ const FMXEconomy = (() => {
     let draw=rng()*weights.reduce((a,b)=>a+b,0),target=candidates.at(-1);
     for(let i=0;i<candidates.length;i++){draw-=weights[i];if(draw<0){target=candidates[i];break;}}
     // Contrarians seek reversal opportunities, not guaranteed recovery to the opening quote.
-    // Limit order notional to 4.5% of equity, with a one-unit minimum for small accounts.
-    const qty=Math.min(1+Math.floor(rng()*st.maxOrder),st.style==='contrarian'?Math.max(1,Math.floor(wealth*.045/target.price)):Infinity,sell?p.holdings[target.code]:buyLimit(target));
+    // Reduce notional for volatile listings. Keep a one-unit minimum for small accounts.
+    const qty=Math.min(1+Math.floor(rng()*st.maxOrder),Math.max(1,Math.floor(wealth*Math.min(.035,.0009/Math.max(.001,target.volatility||0))/target.price)),sell?p.holdings[target.code]:buyLimit(target));
     return {target,action:sell?"sell":"buy",qty};
   }
   function turn(state,securities,rng=Math.random,controls={halted:false,suspended:[]},external=[]){
@@ -305,7 +314,7 @@ const FMXEconomy = (() => {
       const book=supply(state,securities,external),eligible=tradable.filter(s=>tradeCapacity(state,s,'buy')>0||(p.holdings[s.code]||0)>0);if(!eligible.length){ledger.npcOpportunities++;continue;}const sale=p.life?.phase==="Restructuring";
       const asset=sale&&eligible.filter(s=>p.holdings[s.code]>0).sort((a,b)=>b.price*p.holdings[b.code]-a.price*p.holdings[a.code])[0];
       if(sale&&!asset){ledger.npcOpportunities++;continue;}
-      const {target,action,qty:requested}=sale?{target:asset,action:"sell",qty:Math.min(20,p.holdings[asset.code])}:chooseOrder(name,p,eligible,rng,book);
+      const {target,action,qty:requested}=sale?{target:asset,action:"sell",qty:Math.min(20,p.holdings[asset.code])}:chooseOrder(name,p,eligible,rng,book,state);
       ledger.npcOpportunities++;const price=target.price,qty=exchangeTrade(state,p,target,action,requested,npcCapacity(p,target,book[target.code]),true);
       if(!qty)continue;
       trades.push({name,target:target.code,action,qty,price});net[target.code]=(net[target.code]||0)+(action==="buy"?qty:-qty);
@@ -332,7 +341,8 @@ const FMXEconomy = (() => {
     }
     return {...(trades[0]||{name:null,target:null,action:null,qty:0,price:null}),trades,dispatch};
   }
-  return {names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits,clearing,ensureClearing,validClearing,recordTrade,exchangeTrade,ensureIssuers,checkIssuers,validIssuers,issuerTotals,tradeCapacity,settleAll,NPC_OPPORTUNITIES};
+  return {quote,accrued,names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits,clearing,ensureClearing,validClearing,recordTrade,exchangeTrade,ensureIssuers,checkIssuers,validIssuers,issuerTotals,tradeCapacity,settleAll,NPC_OPPORTUNITIES};
 })();
 if (typeof module !== "undefined") module.exports = FMXEconomy;
+
 
