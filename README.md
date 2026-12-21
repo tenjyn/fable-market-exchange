@@ -1,9 +1,11 @@
-# Fable Market Exchange — v1.0 — Stable Single-Player Edition
+# Fable Market Exchange v1.2 — The Living Economy Update
 
 FMX is a fictional browser-based economic strategy simulation set in Fable. Marks and securities are imaginary.
 
 ## Play
 Public single-player edition: https://tenjyn.github.io/fable-market-exchange/
+Public playtest: see [PLAYTEST.md](PLAYTEST.md) for a guided session and feedback links.
+
 Read-only 1,000-day sample: https://tenjyn.github.io/fable-market-exchange/index.html?sample=1000
 
 To run locally, serve the repository with `python -m http.server 8000 --bind 127.0.0.1` and visit http://127.0.0.1:8000/. Use a modern browser with Web Locks and IndexedDB. Existing browser saves are retained. Export a backup in Bank & Saves before upgrades, imports or resets.
