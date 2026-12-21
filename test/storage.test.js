@@ -53,14 +53,12 @@ test('savePortfolioData writes data to localStorage', () => {
   assert.deepEqual(parsed, payload);
 });
 
-test('loadPortfolioData handles invalid JSON', () => {
+test('loadPortfolioData preserves invalid JSON instead of resetting the account', () => {
   localStorage.setItem('fablePortfolio', '{bad json');
   const originalError = console.error;
   console.error = () => {};
-  const data = loadPortfolioData();
-  console.error = originalError;
-  assert.deepEqual(data, { marks: 1000, portfolio: {}, tradeHistory: [] });
-  assert.strictEqual(localStorage.getItem('fablePortfolio'), null);
+  try {assert.throws(()=>loadPortfolioData(),SyntaxError);} finally {console.error = originalError;}
+  assert.strictEqual(localStorage.getItem('fablePortfolio'), '{bad json');
 });
 
 test('loadPortfolioData caches values until savePortfolioData updates', () => {
@@ -87,3 +85,4 @@ test('loadPortfolioData caches values until savePortfolioData updates', () => {
   const third = loadPortfolioData();
   assert.deepEqual(third, newData);
 });
+

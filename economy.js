@@ -70,7 +70,7 @@ const FMXEconomy = (() => {
     for(const [name,p] of Object.entries(raw.profiles)){
       if(!names.includes(name)||!p||!validCash(p.cash)||!p.holdings||typeof p.holdings!=="object"||Array.isArray(p.holdings)||Object.values(p.holdings).some(n=>!Number.isSafeInteger(n)||n<0)||!Array.isArray(p.history)||p.history.some(x=>typeof x!=="string"))throw Error("Invalid institutional account: "+name);
     }
-    if(names.some(n=>!Object.hasOwn(raw.profiles,n)))throw Error("Missing institutional account.");
+    if((raw.issueCaps||raw.issuers||raw.clearing)&&names.some(n=>!Object.hasOwn(raw.profiles,n)))throw Error("Missing institutional account.");
   }
   function restore(raw, securities) {
     validateProfiles(raw);
@@ -99,12 +99,12 @@ const FMXEconomy = (() => {
     return state;
   }
   function read(storage,securities) {
-    try { if(typeof window!=="undefined"&&window.FMXShared)return restore(window.FMXShared.economy,securities);const raw=storage.getItem("fmxEconomyV2"),parsed=JSON.parse(raw);if(raw!==null&&parsed===null)throw Error("Invalid null economy ledger.");return restore(parsed,securities); }
+    try { if(typeof window!=="undefined"&&window.FMXShared)return restore(window.FMXShared.economy,securities);const raw=storage.getItem("fmxEconomyV2"),parsed=JSON.parse(raw??null);if(raw!=null&&parsed===null)throw Error("Invalid null economy ledger.");return restore(parsed,securities); }
     catch(e) { if(typeof FMXSaveTxn!=="undefined"&&!(typeof window!=="undefined"&&window.FMXShared))FMXSaveTxn.failRecovery(e);throw e; }
   }
   function write(storage,state) {
     // Page-local campaign objects may predate initial migration. Never overwrite persisted caps.
-    let prior=JSON.parse(storage.getItem("fmxEconomyV2"));
+    let prior=JSON.parse(storage.getItem("fmxEconomyV2")??null);
     if(prior?.issueCaps)state.issueCaps={...(state.issueCaps||{}),...prior.issueCaps};
     if(prior?.clearing&&!state.clearing)state.clearing={...prior.clearing};
     if(prior?.issuers&&!state.issuers)state.issuers=structuredClone(prior.issuers);
