@@ -21,13 +21,14 @@ test('saved quotes and history survive navigation', () => {
   assert.equal(data.basePrice,120);
   assert.deepEqual(data.history,[120,130,141]);
 });
-test('corrupt market data safely falls back', () => {
+test('corrupt market data is preserved and fails closed', () => {
   const ctx = context({securitiesData:'{bad'});
-  assert.equal(vm.runInContext('loadMarketSecurities().length',ctx),100);
-  assert.equal(vm.runInContext('loadMarketSecurities()[0].price',ctx),120);
+  assert.throws(()=>vm.runInContext('loadMarketSecurities()',ctx),/JSON|property|Unexpected/);
+  assert.equal(vm.runInContext('localStorage.getItem("securitiesData")',ctx),'{bad');
 });
 test('exchange includes required controls and no CDN dependency', () => {
   const html = fs.readFileSync('exchange.html','utf8');
   for (const id of ['npcLog','productDropdown','buyButton','sellButton','tradeStatus','advanceMarket','pauseMarket']) assert.ok(html.includes('id="'+id+'"'),id);
   assert.ok(!html.includes('cdn.jsdelivr.net'));
 });
+

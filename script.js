@@ -179,7 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <h3>${security.name} (${security.code})</h3>
         <p>${security.desc}</p>
         <p>Price: ${formatMarks(security.price)}</p>
-        <p><a href="registry.html?security=${encodeURIComponent(security.code)}">View Merchant’s Registry dossier</a></p><p>Region: ${security.region}</p><p>Supply: ${security.supply.toFixed(1)} · Demand: ${security.demand.toFixed(1)} (100 = baseline)</p><p>${FMXRules.terms(security).kind} · ${(FMXRules.terms(security).rate*100).toFixed(1)}% of opening quote per 12 turns${FMXRules.terms(security).term?' · Next maturity turn '+(Math.floor(economy.turn/120)+1)*120:''}</p><p>Sector: ${security.sector} · Standard daily shock target: ${(security.volatility*100).toFixed(1)}%</p>
+        <p><a href="registry.html?security=${encodeURIComponent(security.code)}">View Merchant’s Registry dossier</a></p><p>Region: ${security.region}</p><p>Supply: ${security.supply.toFixed(1)} · Demand: ${security.demand.toFixed(1)} (100 = baseline)</p><p>${FMXRules.terms(security).kind} · ${((economy.issuers?.rows[security.code]?.couponPerUnitCents/economy.issuers?.rows[security.code]?.faceCents||FMXRules.terms(security).rate)*100).toFixed(2)}% of opening quote per 12 turns${FMXRules.terms(security).term?' · Next maturity turn '+(Math.floor(economy.turn/120)+1)*120:''}</p><p>Sector: ${security.sector} · Standard daily shock target: ${(security.volatility*100).toFixed(1)}%</p>
       `;
     }
 
@@ -193,7 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if(type==="buy"&&!isActiveListing(selected.code)){status.textContent="Legacy security: existing holdings may be sold only.";return;}
       const migrated=FMXEconomy.ensureSupply(currentEconomy,securities,[portfolio]);if(type==="buy"&&qty>FMXEconomy.supply(currentEconomy,securities,[portfolio])[selected.code].available){status.textContent="Insufficient exchange stock.";return;}
       if(FMXRules.blocked(control(),selected.code)){status.textContent='Trading suspended.';return;}
-      const total = Math.round(qty * selected.price * 100) / 100;
+      const execution=FMXEconomy.quote(currentEconomy,selected,type),total = FMXRules.money(qty*execution);
       if (!Number.isFinite(total)) { status.textContent = "Quantity is too large."; return; }
       FMXEconomy.ensureIssuers(currentEconomy,securities,[portfolio]);if(qty>FMXEconomy.tradeCapacity(currentEconomy,selected,type)){status.textContent='Exchange or issuer reserves cannot fund this order.';return;}
       const key = selected.code;
@@ -205,15 +205,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const newUnits = holding.units + qty;
         holding.avgCost = ((holding.avgCost * holding.units) + total) / newUnits;
         holding.units = newUnits;
-        logEvent(`🏦 ✅ Bought ${qty} ${key} at ${formatMarks(selected.price)} each for ${formatMarks(total)}`);
-      tradeHistory.push(`[${time}] Bought ${qty} ${key} at ${formatMarks(selected.price)}`);
+        logEvent(`🏦 ✅ Bought ${qty} ${key} at ${formatMarks(execution)} each for ${formatMarks(total)}`);
+      tradeHistory.push(`[${time}] Bought ${qty} ${key} at ${formatMarks(execution)}`);
     } else if (type === "sell" && portfolio[key] && portfolio[key].units >= qty) {
       marks = Math.round((marks + total) * 100) / 100;
       const holding = portfolio[key];
       holding.units -= qty;
       if (holding.units === 0) delete portfolio[key];
-      logEvent(`🏦 🪙 Sold ${qty} ${key} at ${formatMarks(selected.price)} each for ${formatMarks(total)}`);
-      tradeHistory.push(`[${time}] Sold ${qty} ${key} at ${formatMarks(selected.price)}`);
+      logEvent(`🏦 🪙 Sold ${qty} ${key} at ${formatMarks(execution)} each for ${formatMarks(total)}`);
+      tradeHistory.push(`[${time}] Sold ${qty} ${key} at ${formatMarks(execution)}`);
     } else {
       status.textContent = type === "buy" ? "Insufficient marks." : "Insufficient units."; return;
     }
@@ -314,7 +314,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const npc = npcProfiles[name];
       npcProfileOutput.replaceChildren();
       if (!npc) { npcProfileOutput.textContent = "Select an institution to inspect its ledger."; return; }
-      const value = FMXEconomy.equity(npc,securities);
+      const value = FMXEconomy.equity(npc,securities,economy);
       const heading = document.createElement("h3"); heading.textContent = name; npcProfileOutput.appendChild(heading);
       const lines = ["Strategy: "+FMXEconomy.strategies[name].label,"Cash: "+formatMarks(npc.cash),"Account value: "+formatMarks(value),"Return since opening: "+formatMarks(value-FMXEconomy.openingCash),
         "Holdings: "+(Object.entries(npc.holdings).map(([k,v])=>k+": "+v).join(" · ") || "None"),"Recent trades:"];
@@ -326,10 +326,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const qty = Number(tradeQtyInput.value);
       const valid = Number.isSafeInteger(qty) && qty > 0;
       const owned = portfolio[selected.code]?.units || 0;
-      const total = valid ? Math.round(qty*selected.price*100)/100 : 0;
+      const total = valid ? FMXRules.money(qty*FMXEconomy.quote(economy,selected,'buy')) : 0, proceeds=valid?FMXRules.money(qty*FMXEconomy.quote(economy,selected,'sell')):0;
       const cost = document.getElementById("orderEstimate");
       const supply=stock()[selected.code];document.getElementById("securityStock").textContent=supply?supply.available.toLocaleString()+" of "+supply.issued.toLocaleString()+" issued units available"+(supply.available===0?" — sold out":""):"Legacy position — sell only";
-      cost.textContent = valid ? "Order value: "+formatMarks(total)+" · Owned: "+owned+(supply&&qty>supply.available?" · Buy quantity exceeds available stock":"") : "Enter a positive whole quantity.";
+      cost.textContent = valid ? "Buy: "+formatMarks(total)+" · Sell: "+formatMarks(proceeds)+" (including spread and fee)"+(FMXRules.terms(selected).term?" · Accrued coupon per unit "+formatMarks(FMXEconomy.accrued(economy,selected)):"")+" · Owned: "+owned+(supply&&qty>supply.available?" · Buy quantity exceeds available stock":"") : "Enter a positive whole quantity.";
       document.getElementById("buyButton").disabled = !isActiveListing(selected.code) || FMXRules.blocked(control(),selected.code) || !valid || !Number.isFinite(total) || total > marks || qty>(supply?.available??0);
       const state=FMXEconomy.read(FMXSaveTxn.storage,securities);FMXEconomy.ensureIssuers(state,securities,[portfolio]);document.getElementById('buyButton').disabled ||= qty>FMXEconomy.tradeCapacity(state,selected,'buy');document.getElementById('sellButton').disabled = FMXRules.blocked(control(),selected.code) || !valid || qty > owned || qty>FMXEconomy.tradeCapacity(state,selected,'sell');if(valid&&qty>FMXEconomy.tradeCapacity(state,selected,'buy')&&supply)cost.textContent+=' · Issuer/exchange funding limit';
       document.getElementById("marketTurn").textContent = "Market turn "+economy.turn;
@@ -360,3 +360,4 @@ document.addEventListener("DOMContentLoaded", () => {
     if (status) status.textContent = "Unable to start the exchange. Check browser storage and reload.";
   }
 });
+
