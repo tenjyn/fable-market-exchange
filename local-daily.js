@@ -11,7 +11,7 @@ const FMXLocalDaily=(()=>{
   const director=FMXGameMaster.read(FMXSaveTxn.storage);cachedData=undefined;
   const data=structuredClone(loadPortfolioData()),account={cash:data.marks,holdings:data.portfolio,lastIncomeTurn:data.lastIncomeTurn||0,bank:FMXCommerce.bank(data.bank),equityHistory:data.equityHistory||[]};
   const news=loadSavedArray("newsArchive").filter(v=>typeof v==="string"),trades=loadSavedArray("npcTradeLog").filter(v=>typeof v==="string"),history=data.tradeHistory||[];
-  if(!account.equityHistory.length)FMXAnalytics.record(account,market,state.turn,FMXCommerce.netClaims(state.commerce.campaign));
+  if(!account.equityHistory.length)FMXAnalytics.record(account,market,state.turn,FMXCommerce.netClaims(state.commerce.campaign),state);
   if(!state.history.length)FMXCommerce.closeHistory(state,market,marketIndices);
   const r=FMXEconomy.turn(state,market,Math.random,controls,[account.holdings]),turn=state.turn,intervention=FMXGameMaster.apply(director,market,turn);
   FMXCommerce.bankTick(state.commerce.campaign,turn);
@@ -25,7 +25,7 @@ const FMXLocalDaily=(()=>{
   for(const a of intervention.announcements)news.push("[Turn "+turn+"] "+a);
   news.push("[Turn "+turn+"] [MARKET CLOSE] "+(kind==="auto"?"Scheduled daily close "+FMXClock.day(now):"Manual test day advance"));
   state.dailyClock=FMXClock.record(clock,kind,now);FMXCommerce.closeHistory(state,market,marketIndices);
-  FMXAnalytics.record(account,market,turn,FMXCommerce.netClaims(state.commerce.campaign));
+  FMXAnalytics.record(account,market,turn,FMXCommerce.netClaims(state.commerce.campaign),state);
   commit({fablePortfolio:{marks:account.cash,portfolio:account.holdings,tradeHistory:history,lastIncomeTurn:account.lastIncomeTurn,bank:account.bank,equityHistory:account.equityHistory},securitiesData:market,[key]:state,fmxGMEventsV1:director,newsArchive:news.slice(-100),npcTradeLog:trades.slice(-100)});return true;
  }
  let busy=false;

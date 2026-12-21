@@ -80,3 +80,12 @@ Contrarian institutions no longer use the opening quote as a direct buy/sell wei
 | Standard, 10,000 days, seed 914231 | 6 / 3 | 2,858 | 13,922 | 20 | 12 | 5 | 54,773.28 | 124,617.36 |
 
 All four diagnostics conserved cash, fixed securities supply, and zero newly issued Marks. The 19 focused Node tests passed, including the existing 5,000-day player-enterprise campaign, 5,000-/10,000-day autonomous clearing tests, old-save continuation, rival entry, repeat-turn idempotence, recruitment and retrenchment. Complete CI and browser smoke are required before deployment. The natural runs attracted rival textile, metal and artificer producers; the other three recipes did not meet scarcity thresholds and were not artificially forced to enter. Hard-mode labor churn and competition coverage remain calibration targets; background anonymous production is still present pending consumer demand modeling (V.C).
+
+
+
+## FMX v1.2 — The Living Economy Update: release hardening
+- Malformed local portfolios and institutional accounts no longer silently reset; the recovery panel preserves raw data, provides a private raw backup and accepts a validated replacement on Bank & Saves. A deliberate reset remains available. Recovery journal failures stop writes; retain the original browser storage if a journal itself needs repair. Export valid saves before migrating between hosts.
+- Corporate combinations are rejected before transferring funds or holdings when the successor would exceed 25% of a fixed issue or receive a suspended security. Automatic reviews choose an eligible sponsor or continue restructuring. Suspension of one listing does not pause unrelated solvency reviews. Existing migrated excess holdings are not forcibly liquidated.
+- Current portfolio and institutional marks include accrued coupons; clean quoted prices and daily price changes remain unchanged. The demonstration records actual execution prices. Previously recorded equity history is not rewritten.
+- Shared account capitalization explicitly records the cumulative ₥1,000 starter grant per account separately from exchange clearing issuance (including legacy account grants). This does not change account balances or constitute recurring grants. Public static hosting is local single-player only.
+- The daily clock advances once on return after a missed scheduled close, not once per missed offline date. Hard-mode institutional distress frequency and household scarcity remain provisional balancing targets.

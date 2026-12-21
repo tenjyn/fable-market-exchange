@@ -64,7 +64,16 @@ const FMXEconomy = (() => {
   const money = n => Math.round(n * 100) / 100;
   const validCash = n => Number.isFinite(n) && n >= 0;
   const fresh = () => ({cash:openingCash, holdings:{}, history:[]});
+  function validateProfiles(raw) {
+    if(raw===null||raw===undefined)return;
+    if(!raw||typeof raw!=="object"||Array.isArray(raw)||!Number.isSafeInteger(raw.turn)||raw.turn<0||raw.turn>=Number.MAX_SAFE_INTEGER-1||!raw.profiles||typeof raw.profiles!=="object"||Array.isArray(raw.profiles))throw Error("Invalid economy ledger.");
+    for(const [name,p] of Object.entries(raw.profiles)){
+      if(!names.includes(name)||!p||!validCash(p.cash)||!p.holdings||typeof p.holdings!=="object"||Array.isArray(p.holdings)||Object.values(p.holdings).some(n=>!Number.isSafeInteger(n)||n<0)||!Array.isArray(p.history)||p.history.some(x=>typeof x!=="string"))throw Error("Invalid institutional account: "+name);
+    }
+    if(names.some(n=>!Object.hasOwn(raw.profiles,n)))throw Error("Missing institutional account.");
+  }
   function restore(raw, securities) {
+    validateProfiles(raw);
     const state = {turn:0, profiles:{}};
     if(commerce)state.commerce=commerce.restore(securities,raw?.commerce);
     state.history=commerce?commerce.restoreHistory(raw?.history):[];
@@ -90,19 +99,19 @@ const FMXEconomy = (() => {
     return state;
   }
   function read(storage,securities) {
-    try { return restore(typeof window!=="undefined"&&window.FMXShared?window.FMXShared.economy:JSON.parse(storage.getItem("fmxEconomyV2")), securities); }
-    catch { return restore(null,securities); }
+    try { if(typeof window!=="undefined"&&window.FMXShared)return restore(window.FMXShared.economy,securities);const raw=storage.getItem("fmxEconomyV2"),parsed=JSON.parse(raw);if(raw!==null&&parsed===null)throw Error("Invalid null economy ledger.");return restore(parsed,securities); }
+    catch(e) { if(typeof FMXSaveTxn!=="undefined"&&!(typeof window!=="undefined"&&window.FMXShared))FMXSaveTxn.failRecovery(e);throw e; }
   }
   function write(storage,state) {
     // Page-local campaign objects may predate initial migration. Never overwrite persisted caps.
-    let prior;try{prior=JSON.parse(storage.getItem("fmxEconomyV2"));}catch{}
+    let prior=JSON.parse(storage.getItem("fmxEconomyV2"));
     if(prior?.issueCaps)state.issueCaps={...(state.issueCaps||{}),...prior.issueCaps};
     if(prior?.clearing&&!state.clearing)state.clearing={...prior.clearing};
     if(prior?.issuers&&!state.issuers)state.issuers=structuredClone(prior.issuers);
     storage.setItem("fmxEconomyV2",JSON.stringify(state));
   }
-  function equity(profile,securities) {
-    return money(securities.reduce((total,s) => total + (profile.holdings[s.code] || 0)*s.price,profile.cash));
+  function equity(profile,securities,state) {
+    return money(securities.reduce((total,s) => total + (profile.holdings[s.code] || 0)*(s.price+(state?accrued(state,s):0)),profile.cash));
   }
   // Exchange stock is derived, never a second mutable ledger. Supply includes every account,
   // including inactive institutions with outstanding positions. External accounts use either
@@ -341,7 +350,7 @@ const FMXEconomy = (() => {
     }
     return {...(trades[0]||{name:null,target:null,action:null,qty:0,price:null}),trades,dispatch};
   }
-  return {quote,accrued,names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits,clearing,ensureClearing,validClearing,recordTrade,exchangeTrade,ensureIssuers,checkIssuers,validIssuers,issuerTotals,tradeCapacity,settleAll,NPC_OPPORTUNITIES};
+  return {validateProfiles,quote,accrued,names,openingCash,dispatches,strategies,chooseOrder,restore,read,write,equity,trade,applyDispatch,turn,ensureSupply,supply,viewSupply,npcCapacity,ownedUnits,clearing,ensureClearing,validClearing,recordTrade,exchangeTrade,ensureIssuers,checkIssuers,validIssuers,issuerTotals,tradeCapacity,settleAll,NPC_OPPORTUNITIES};
 })();
 if (typeof module !== "undefined") module.exports = FMXEconomy;
 

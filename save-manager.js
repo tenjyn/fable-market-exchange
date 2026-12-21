@@ -5,12 +5,13 @@ const FMXSaves=(()=>{
  function validate(x,codes){
   if(!plain(x)||x.format!=="FMX-local"||x.version!==1||!plain(x.data)||Object.keys(x.data).some(k=>!keys.includes(k)))throw Error("Unsupported FMX save.");
   let count=0;function walk(v,depth=0){if(++count>1500000||depth>20)throw Error("Save too complex.");if(typeof v==="string"&&(v.length>5000||/[<>]/.test(v)))throw Error("Unsafe or oversized text.");if(typeof v==="number"&&!Number.isFinite(v))throw Error("Invalid number.");if(v&&typeof v==="object")for(const k of Object.keys(v)){if(["__proto__","constructor","prototype"].includes(k))throw Error("Unsafe key.");walk(v[k],depth+1);}}walk(x);
-  const d=x.data,p=d.fablePortfolio;
+  const d=x.data,p=d.fablePortfolio;if(Object.values(d).some(v=>v===null))throw Error("Null save ledger.");
   if(p){if(!plain(p)||!Number.isFinite(p.marks)||p.marks<0||!plain(p.portfolio)||!Array.isArray(p.tradeHistory)||!p.tradeHistory.every(v=>typeof v==="string"))throw Error("Invalid portfolio.");for(const [code,h] of Object.entries(p.portfolio))if(!codes.includes(code)||!plain(h)||!Number.isSafeInteger(h.units)||h.units<1||!Number.isFinite(h.avgCost)||h.avgCost<0)throw Error("Invalid holding.");if(p.bank&&(!Number.isFinite(p.bank.debt)||p.bank.debt<0||!Number.isSafeInteger(p.bank.lastTurn)||p.bank.lastTurn<0))throw Error("Invalid debt.");}
   if(p?.equityHistory!==undefined&&(!Array.isArray(p.equityHistory)||p.equityHistory.length>1441||p.equityHistory.some(r=>!plain(r)||!Number.isSafeInteger(r.turn)||r.turn<0||!Number.isFinite(r.value))))throw Error('Invalid equity history.');
   if(d.securitiesData&&(!Array.isArray(d.securitiesData)||d.securitiesData.length>codes.length||d.securitiesData.some(s=>!plain(s)||!codes.includes(s.code)||!Number.isFinite(s.price)||s.price<1||!Array.isArray(s.history)||s.history.length>1441||s.history.some(n=>!Number.isFinite(n)||n<.01))))throw Error("Invalid market.");
   for(const k of ["newsArchive","npcTradeLog"])if(d[k]&&(!Array.isArray(d[k])||!d[k].every(v=>typeof v==="string")))throw Error("Invalid archive.");
   const e=d.fmxEconomyV2;if(e&&(!plain(e)||!Number.isSafeInteger(e.turn)||e.turn<0||!plain(e.profiles)))throw Error("Invalid economy.");
+  if(e){const econ=typeof module!=="undefined"?require("./economy.js"):FMXEconomy;econ.validateProfiles(e);}
   if(e?.issueCaps!==undefined){
     const limits=typeof module!=="undefined"?require("./securities.js").ISSUE_LIMITS:ISSUE_LIMITS;
     if(!plain(e.issueCaps)||Object.entries(e.issueCaps).some(([code,n])=>!codes.includes(code)||!Object.hasOwn(limits,code)||!Number.isSafeInteger(n)||n<limits[code]))throw Error("Invalid issuance limits.");

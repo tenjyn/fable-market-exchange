@@ -387,17 +387,30 @@ const FMXCommerce=(()=>{
      const w=c.workers[industryRecipe(key)];return sum+(w?.arrears||0)+(w?.accrued||0);
    },0));
  }
+ function markedPrice(s,state){
+   const e=typeof module!=="undefined"?require("./economy.js"):FMXEconomy;
+   return s.price+(state?e.accrued(state,s):0);
+ }
  function corporateReport(state,market){
    return Object.entries(state.profiles).map(([name,p])=>{
-     const debt=claims(state,name),net=money(p.cash+market.reduce((n,s)=>n+(p.holdings[s.code]||0)*s.price,0)-debt);
+     const debt=claims(state,name),net=money(p.cash+market.reduce((n,s)=>n+(p.holdings[s.code]||0)*markedPrice(s,state),0)-debt);
      const phase=p.life?.phase||(p.status==="inactive"?"Inactive":"Operating");
      return {name,phase,net,debt,cash:p.cash,score:p.life?.score??75,parent:p.life?.parent,
        rating:phase==="Bankrupt"?"D":phase!=="Operating"?"Under review":net>=20000&&p.cash>=3000?"A":net>=5000&&p.cash>=1000?"B":"C"};
    });
  }
+ function combinationAllowed(a,b,market,caps={},suspended=[]){
+   return market.every(s=>{
+     const source=a.holdings[s.code]||0, target=b.holdings[s.code]||0;
+     if(!source)return true;
+     if(suspended.includes(s.code))return false;
+     const cap=caps[s.code]??s.issuedUnits;
+     return s.activeListing===false||!Number.isSafeInteger(cap)||source+target<=Math.floor(cap*.25);
+   });
+ }
  function reviewCompanies(state,market,controls){
    const day=state.turn,profiles=state.profiles;
-   if(day%12||controls.halted||controls.paused||controls.suspended?.length)return;
+   if(day%12||controls.halted||controls.paused)return;
    const values=corporateReport(state,market);
    for(const {name,net,debt} of values){
      const p=profiles[name];if(p.status==="inactive"&&p.life?.phase!=="Bankrupt")continue;
@@ -438,23 +451,25 @@ const FMXCommerce=(()=>{
      if(net<=0||(!sponsors.length&&net<=1000)){
        p.status="inactive";x.phase="Bankrupt";x.since=day;note(p,day,"Insolvent. Outstanding claims retained.");
      }else if(sponsors.length&&Object.values(profiles).filter(a=>a.status!=="inactive").length>4){
-       const buyer=sponsors[0];
-       reorganize(profiles,market,net>500?"acquire":"merge",name,buyer,day,debt);
+       const buyer=sponsors.find(k=>combinationAllowed(p,profiles[k],market,state.issueCaps,controls.suspended));
+       if(!buyer)continue; // remain in restructuring; try another sponsor at the next review
+       reorganize(profiles,market,net>500?"acquire":"merge",name,buyer,day,debt,state.issueCaps,controls.suspended,state);
        // The receiving company has changed its balance sheet during this review.
        lifeOf(profiles[buyer]).review=day;
      }
    }
  }
- function reorganize(profiles,market,action,source,target,turn,debt=0){
+ function reorganize(profiles,market,action,source,target,turn,debt=0,caps={},suspended=[],state){
   const a=Object.hasOwn(profiles,source)?profiles[source]:null,b=Object.hasOwn(profiles,target)?profiles[target]:null;if(!a||a.status==="inactive")throw Error("Institution unavailable.");
-  const value=Math.max(0,money(a.cash+market.reduce((n,s)=>n+(a.holdings[s.code]||0)*s.price,0)-debt));
+  const value=Math.max(0,money(a.cash+market.reduce((n,s)=>n+(a.holdings[s.code]||0)*markedPrice(s,state),0)-debt));
   if(action==="bankrupt"){if(value>1000)throw Error("Bankruptcy requires equity at or below ₥1,000.");a.status="inactive";Object.assign(lifeOf(a),{phase:"Bankrupt",since:turn});note(a,turn,"Bankrupt. Assets frozen pending recovery.");return;}
   if(!["merge","acquire"].includes(action)||!b||a===b||b.status==="inactive")throw Error("Choose two distinct active institutions.");
+  if(!combinationAllowed(a,b,market,caps,suspended))throw Error("Combination exceeds institutional ownership limit or transfers suspended securities.");
   if(action==="acquire"){if(b.cash<value)throw Error("Acquirer cannot fund purchase.");b.cash=money(b.cash-value);a.history.push("[Turn "+turn+"] Acquisition consideration "+value+" paid to exiting owners.");}
   b.cash=money(b.cash+a.cash);for(const [code,qty] of Object.entries(a.holdings))b.holdings[code]=(b.holdings[code]||0)+qty;
   a.cash=action==="acquire"?value:0;a.holdings={};a.status="inactive";Object.assign(lifeOf(a),{phase:action==="acquire"?"Acquired":"Merged",parent:target,since:turn});a.history.push("[Turn "+turn+"] "+action+" into "+target);b.history.push("[Turn "+turn+"] "+action+" of "+source);a.history=a.history.slice(-50);b.history=b.history.slice(-50);
  }
- return {reviewCompanies,corporateReport,validLife,consumerStep,validHouseholds,householdCash,laborAvailable,laborRegion,taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,physicalBaseCents,spotCents,validIndustry,industryStep,industryReport,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
+ return {reviewCompanies,corporateReport,combinationAllowed,validLife,consumerStep,validHouseholds,householdCash,laborAvailable,laborRegion,taxRates,fiscal,wage,maxStaff,staff,payroll,date,yearTurns,months,restoreHistory,closeHistory,annual,routes,physicalRoutes,createRegional,validRegional,regionalTotals,paidShipments,validBusiness,validEnterprise,enterpriseTotals,recycleEnterprise,fundedEstimate,fundedOperate,fundedFirm,fundedStaff,fundedPayroll,fundedLoan,merchantQuote,merchantTrade,physicalBaseCents,spotCents,validIndustry,industryStep,industryReport,recipes,desks,difficulty,setting,localCampaign,manufacturing,openFirm,estimate,operate,bankDesk,sharedCampaign,sharedDesk,bankTick,netClaims,readClaims,lotPrice,restore,step,ship,bank,borrow,repay,interest,reorganize};
 })();if(typeof module!=="undefined")module.exports=FMXCommerce;
 
 

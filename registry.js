@@ -14,7 +14,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   for(const e of filtered){const a=node("article");a.className="registry-entry";a.dataset.kind=e.kind;
     const heading=node("h3");heading.append(link(e.name,url(e)));a.append(node("p",e.kind==="security"?e.id+(isActiveListing(e.id)?" · ACTIVE SECURITY":" · LEGACY SECURITY (SELL ONLY)"):"INSTITUTION"),heading,node("p",e.desc),node("p",(e.regions.join(" · ")||"No regional preference")+" / "+e.sectors.join(", ")));
     if(e.kind==="security")a.append(node("p",money(e.data.price)+" · "+pct((e.data.price/e.data.basePrice-1)*100)));
-    else a.append(node("p","Account value: "+money(FMXEconomy.equity(state.profiles[e.id],market))));
+    else a.append(node("p","Account value: "+money(FMXEconomy.equity(state.profiles[e.id],market,state))));
     list.append(a);
   }if(!filtered.length)list.append(node("p","No entries match these filters."));
  }
@@ -29,7 +29,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const related=activeListings(market).filter(other=>other.code!==s.code&&other.region===s.region).slice(0,6);profile.append(node("h3","Related regional listings"));
     const ul=node("ul");for(const other of related){const li=node("li");li.append(link(other.code+" · "+other.name,"registry.html?security="+encodeURIComponent(other.code)));ul.append(li);}profile.append(ul);
   }else{
-    const p=state.profiles[e.id],value=FMXEconomy.equity(p,market);
+    const p=state.profiles[e.id],value=FMXEconomy.equity(p,market,state);
     pair("Trading strategy",s.label);pair("Sector preferences",s.sectors.join(", "));pair("Regional preferences",s.regions.join(", ")||"None");pair("Cash reserve target",(s.reserve*100).toFixed(0)+"% of opening capital");pair("Maximum order size",s.maxOrder+" units");pair("Cash",money(p.cash));pair("Account value",money(value));pair("Return since opening",pct((value/FMXEconomy.openingCash-1)*100));
     profile.append(details,node("h3","Current holdings"));
     const ul=node("ul");for(const [code,units] of Object.entries(p.holdings)){const li=node("li");li.append(link(code+" · "+units+" units","registry.html?security="+encodeURIComponent(code)));ul.append(li);}if(!ul.children.length)ul.append(node("li","No positions recorded."));profile.append(ul,node("h3","Recent institutional trades"));

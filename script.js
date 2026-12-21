@@ -314,7 +314,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const npc = npcProfiles[name];
       npcProfileOutput.replaceChildren();
       if (!npc) { npcProfileOutput.textContent = "Select an institution to inspect its ledger."; return; }
-      const value = FMXEconomy.equity(npc,securities);
+      const value = FMXEconomy.equity(npc,securities,economy);
       const heading = document.createElement("h3"); heading.textContent = name; npcProfileOutput.appendChild(heading);
       const lines = ["Strategy: "+FMXEconomy.strategies[name].label,"Cash: "+formatMarks(npc.cash),"Account value: "+formatMarks(value),"Return since opening: "+formatMarks(value-FMXEconomy.openingCash),
         "Holdings: "+(Object.entries(npc.holdings).map(([k,v])=>k+": "+v).join(" · ") || "None"),"Recent trades:"];

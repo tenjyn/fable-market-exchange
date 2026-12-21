@@ -22,7 +22,7 @@ const close = () => new Promise(resolve=>server.close(resolve));
   await ready();
   const url="http://127.0.0.1:"+server.address().port;
   try{
-    browser=await chromium.launch({headless:true});
+    browser=await chromium.launch({headless:true,...(process.env.FMX_CHROMIUM?{executablePath:process.env.FMX_CHROMIUM}:{})});
     const desktop=await browser.newContext({locale:"en-US",viewport:{width:1280,height:900}});
     const errors=[];
     function monitor(page){
@@ -237,6 +237,18 @@ const close = () => new Promise(resolve=>server.close(resolve));
     save.once("dialog",d=>d.accept());await Promise.all([save.waitForEvent("framenavigated",{predicate:f=>f===save.mainFrame()}),save.locator("#saveReset").click()]);await save.waitForFunction(()=>localStorage.getItem("fablePortfolio")===null&&localStorage.getItem("fmxDailyJournalV1")===null);await save.waitForFunction(()=>document.readyState==="complete"&&document.querySelector("#dailyClockStatus")?.textContent.includes("Scheduled date"));assert.equal(await save.evaluate(()=>localStorage.getItem("unrelated")),"keep");
     save.once("dialog",d=>d.accept());await Promise.all([save.waitForEvent("framenavigated",{predicate:f=>f===save.mainFrame()}),save.locator("#saveImport").setInputFiles({name:"fmx-save.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(saved))})]);await save.waitForFunction(()=>JSON.parse(localStorage.getItem("fablePortfolio")||"{}").marks===879.67);await save.waitForFunction(()=>document.readyState==="complete"&&document.querySelector("#dailyClockStatus")?.textContent.includes("Scheduled date"));
     assert.equal(await save.evaluate(()=>localStorage.getItem("fablePortfolio")),beforeQuota);await persistence.close();
+    const corrupted=await browser.newContext(),broken=await corrupted.newPage();
+    await broken.goto(url+"/exchange.html");await broken.waitForFunction(()=>JSON.parse(localStorage.getItem("fmxEconomyV2")||"{}").dailyClock);
+    await broken.evaluate(()=>localStorage.setItem("fablePortfolio","{broken"));
+    await broken.reload();await broken.locator("#fmxRecovery").waitFor();
+    const backupPromise=broken.waitForEvent("download");await broken.getByRole("button",{name:"Download raw recovery backup"}).click();assert.equal((await backupPromise).suggestedFilename(),"fmx-recovery.json");
+    assert.equal(await broken.evaluate(()=>localStorage.getItem("fablePortfolio")),"{broken");
+    const blocked=await broken.evaluate(async()=>{try{await FMXSaveTxn.run(()=>FMXSaveTxn.storage.setItem("fablePortfolio","overwritten"),{fresh:true});return false;}catch{return true;}});
+    assert.ok(blocked);assert.equal(await broken.evaluate(()=>localStorage.getItem("fablePortfolio")),"{broken");
+    await broken.goto(url+"/bank.html");await broken.locator("#fmxRecovery").waitFor();
+    broken.once("dialog",d=>d.accept());await broken.getByLabel("Restore valid FMX save").setInputFiles({name:"fmx-save.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(saved))});
+    await broken.waitForFunction(()=>JSON.parse(localStorage.getItem("fablePortfolio")||"{}").marks===879.67);await corrupted.close();
+
     const demo=await browser.newContext({viewport:{width:1280,height:900}}),preview=await demo.newPage();monitor(preview);await preview.goto(url+"/index.html?sample=1000");assert.match(await preview.locator("#sampleBanner").innerText(),/1,000 simulated/);assert.equal(await preview.locator("#snapshotHeading").innerText(),"Sample portfolio");assert.equal(await preview.locator("#snapshotLink").getAttribute("href"),"portfolio.html?sample=1000");assert.ok(await preview.locator("#snapshotPositions .snapshot-position").count()<=3);assert.match(await preview.locator("#chartCoverage").innerText(),/1001 observed/);assert.equal(await preview.locator("#regionalIndices tbody tr").first().locator("td").nth(1).innerText(),"20");assert.equal(await preview.locator("#quoteRows tr").count(),20);await preview.locator("#quoteSearch").fill("WHT");assert.equal(await preview.locator("#quoteRows tr").count(),1);await preview.locator("#quoteRows button").click();assert.equal(await preview.locator("#chartSeries").inputValue(),"security:WHT");assert.match(await preview.locator("#chartCoverage").innerText(),/1001 observed/);assert.match(await preview.locator("#chartHeadline").innerText(),/Observed daily volatility/);assert.equal(await preview.locator('#marketChart path[data-move="up"]').count(),1);assert.equal(await preview.locator('#marketChart path[data-move="down"]').count(),1);await preview.locator('[data-days="30"]').click();assert.match(await preview.locator("#chartCoverage").innerText(),/31 observed/);await preview.locator("#chartCursor").fill("0");assert.match(await preview.locator("#chartReadout").innerText(),/Day 970/);await preview.goto(url+"/portfolio.html?sample=1000");assert.match(await preview.locator("#chartCoverage").innerText(),/1001 observed/);assert.ok(await preview.locator("#holdingsTable tr").count()>0);assert.equal(await preview.evaluate(()=>localStorage.getItem("fablePortfolio")),null);assert.equal(await preview.evaluate(()=>localStorage.getItem("fmxEconomyV2")),null);await demo.close();
     assert.deepEqual(errors,[]);
     console.log("PASS: desktop navigation, trades, invalid orders, market dispatch, pricing, institutional persistence, mobile and zero cash.");
